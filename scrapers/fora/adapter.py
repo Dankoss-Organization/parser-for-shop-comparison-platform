@@ -1,7 +1,8 @@
-from typing import Dict, Any, Optional
-from datetime import datetime, timezone
-from core.base_adapter import BaseAdapter
+from datetime import UTC, datetime
+from typing import Any
+
 from config import FORA_HEADERS
+from core.base_adapter import BaseAdapter
 
 
 class ForaAdapter(BaseAdapter):
@@ -15,7 +16,9 @@ class ForaAdapter(BaseAdapter):
     delegates image handling to the media proxy.
     """
 
-    def normalize(self, json_response: Dict[str, Any], media_proxy: Any) -> Optional[Dict[str, Any]]:
+    def normalize(
+        self, json_response: dict[str, Any], media_proxy: Any
+    ) -> dict[str, Any] | None:
         """
         Normalizes a single product's raw JSON data from the Fora API.
 
@@ -45,11 +48,11 @@ class ForaAdapter(BaseAdapter):
             Optional[Dict[str, Any]]: The fully populated and standardized
             product dictionary, or None if the input data is invalid/empty.
         """
-        raw_data = json_response.get('item')
+        raw_data = json_response.get("item")
         if not raw_data:
             return None
 
-        current_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        current_time = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         product_sku = f"fora_{raw_data.get('id')}"
 
         attributes = {
@@ -58,23 +61,27 @@ class ForaAdapter(BaseAdapter):
             "calories": None,
             "proteins_g": None,
             "fats_g": None,
-            "carbohydrates_g": None
+            "carbohydrates_g": None,
         }
 
-        for param in (raw_data.get('parameters') or []):
-            k = param.get('key')
-            v = param.get('value')
-            if k == 'country':
-                attributes['country'] = v
-            elif k == 'trademark':
-                attributes['brand'] = v
-            elif k == 'calorie':
-                attributes['calories'] = v
+        for param in raw_data.get("parameters") or []:
+            k = param.get("key")
+            v = param.get("value")
+            if k == "country":
+                attributes["country"] = v
+            elif k == "trademark":
+                attributes["brand"] = v
+            elif k == "calorie":
+                attributes["calories"] = v
 
-        category_path = raw_data.get('category', {}).get('name') if raw_data.get('category') else "Невідома категорія"
+        category_path = (
+            raw_data.get("category", {}).get("name")
+            if raw_data.get("category")
+            else "Невідома категорія"
+        )
 
-        current_price = raw_data.get('price', 0)
-        old_price = raw_data.get('oldPrice')
+        current_price = raw_data.get("price", 0)
+        old_price = raw_data.get("oldPrice")
 
         if old_price and old_price > current_price:
             regular_price = old_price
@@ -83,12 +90,15 @@ class ForaAdapter(BaseAdapter):
             regular_price = current_price
             discount_percent = 0
 
-        is_national_cashback = any(b.get('id') == 'natsionalnyi-keshbek' for b in (raw_data.get('bubbles') or []))
+        is_national_cashback = any(
+            b.get("id") == "natsionalnyi-keshbek"
+            for b in (raw_data.get("bubbles") or [])
+        )
 
-        raw_main_image_url = raw_data.get('mainImage')
+        raw_main_image_url = raw_data.get("mainImage")
 
-        if not raw_main_image_url and raw_data.get('images'):
-            raw_main_image_url = raw_data['images'][0].get('path')
+        if not raw_main_image_url and raw_data.get("images"):
+            raw_main_image_url = raw_data["images"][0].get("path")
 
         cloud_main_image_url = None
         if raw_main_image_url:
@@ -97,49 +107,55 @@ class ForaAdapter(BaseAdapter):
                 product_sku=product_sku,
                 suffix="main",
                 headers=FORA_HEADERS,
-                folder_name="fora_products"
+                folder_name="fora_products",
             )
 
         return {
             "product_id": product_sku,
-            "canonical_name": raw_data.get('name'),
-            "brand": attributes['brand'],
+            "canonical_name": raw_data.get("name"),
+            "brand": attributes["brand"],
             "category": category_path,
-            "country": attributes['country'],
+            "country": attributes["country"],
             "raw_main_image": raw_main_image_url,
             "main_image": cloud_main_image_url,
-            "measurements": self.parse_measurements(raw_data.get('unit')),
+            "measurements": self.parse_measurements(raw_data.get("unit")),
             "pricing_logic": {
-                "sales_unit": "weight" if raw_data.get('isWeightedProduct') else "piece",
-                "unit_step": raw_data.get('unitStep', 1)
+                "sales_unit": "weight"
+                if raw_data.get("isWeightedProduct")
+                else "piece",
+                "unit_step": raw_data.get("unitStep", 1),
             },
             "specific_attributes": {
-                "calories": attributes['calories'],
-                "is_national_cashback_eligible": is_national_cashback
+                "calories": attributes["calories"],
+                "is_national_cashback_eligible": is_national_cashback,
             },
-            "offers": [{
-                "store_id": "f_fora",
-                "store_name": "Фора",
-                "url": f"https://fora.ua/product/{raw_data.get('slug')}",
-                "is_in_stock": raw_data.get('calcStoreQuantity', 0) > 0,
-                "sku": str(raw_data.get('id')),
-                "scraped_at": current_time,
-                "store_rating": {
-                    "rating": raw_data.get('rating'),
-                    "reviews_count": raw_data.get('votesCount')
-                },
-                "pricing": {
-                    "regular_price": regular_price,
-                    "current_price": current_price,
-                    "discount_percent": discount_percent,
-                    "is_online_only": False,
-                    "promo_end_date": None,
-                    "bulk_discounts": []
-                },
-                "price_history": [{
-                    "date": current_time,
-                    "price": current_price,
-                    "regular_price": regular_price
-                }]
-            }]
+            "offers": [
+                {
+                    "store_id": "f_fora",
+                    "store_name": "Фора",
+                    "url": f"https://fora.ua/product/{raw_data.get('slug')}",
+                    "is_in_stock": raw_data.get("calcStoreQuantity", 0) > 0,
+                    "sku": str(raw_data.get("id")),
+                    "scraped_at": current_time,
+                    "store_rating": {
+                        "rating": raw_data.get("rating"),
+                        "reviews_count": raw_data.get("votesCount"),
+                    },
+                    "pricing": {
+                        "regular_price": regular_price,
+                        "current_price": current_price,
+                        "discount_percent": discount_percent,
+                        "is_online_only": False,
+                        "promo_end_date": None,
+                        "bulk_discounts": [],
+                    },
+                    "price_history": [
+                        {
+                            "date": current_time,
+                            "price": current_price,
+                            "regular_price": regular_price,
+                        }
+                    ],
+                }
+            ],
         }

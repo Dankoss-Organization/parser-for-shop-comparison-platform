@@ -14,10 +14,9 @@ Usage (programmatic):
     >>> print(report.summary())
 """
 
-import time
 import logging
+import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +34,7 @@ class BenchmarkResult:
         workers (int): Thread count used (1 for sequential).
         errors (int): Number of failed slugs.
     """
+
     mode: str
     store: str
     slugs_processed: int
@@ -68,10 +68,11 @@ class BenchmarkReport:
         results (List[BenchmarkResult]): All individual run results.
         worker_configs (List[int]): Thread counts that were tested in parallel mode.
     """
-    results: List[BenchmarkResult] = field(default_factory=list)
-    worker_configs: List[int] = field(default_factory=list)
 
-    def speedup(self, store: str) -> Optional[float]:
+    results: list[BenchmarkResult] = field(default_factory=list)
+    worker_configs: list[int] = field(default_factory=list)
+
+    def speedup(self, store: str) -> float | None:
         """
         Computes the speedup ratio: sequential_time / best_parallel_time.
 
@@ -81,8 +82,13 @@ class BenchmarkReport:
         Returns:
             float | None: Speedup ratio, or None if data is incomplete.
         """
-        seq = next((r for r in self.results if r.mode == "sequential" and r.store == store), None)
-        parallel_runs = [r for r in self.results if r.mode == "parallel" and r.store == store]
+        seq = next(
+            (r for r in self.results if r.mode == "sequential" and r.store == store),
+            None,
+        )
+        parallel_runs = [
+            r for r in self.results if r.mode == "parallel" and r.store == store
+        ]
         if not seq or not parallel_runs:
             return None
         best_parallel = min(parallel_runs, key=lambda r: r.elapsed_sec)
@@ -135,9 +141,9 @@ class Benchmark:
 
     def __init__(
         self,
-        stores: List[str],
+        stores: list[str],
         max_slugs: int = 50,
-        worker_configs: Optional[List[int]] = None,
+        worker_configs: list[int] | None = None,
     ) -> None:
         self.stores = stores
         self.max_slugs = max_slugs
@@ -162,10 +168,11 @@ class Benchmark:
             # --- Discover slugs once (not counted in benchmark time) ---
             try:
                 from core.factory import ParserFactory
+
                 scraper = ParserFactory.create_scraper(store)
                 all_slugs = scraper.discover_slugs()
                 slugs = all_slugs[: self.max_slugs]
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning("Skipping %s — discovery failed: %s", store, exc)
                 continue
 
@@ -190,7 +197,7 @@ class Benchmark:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _run_sequential(self, store: str, slugs: List[str], scraper) -> BenchmarkResult:
+    def _run_sequential(self, store: str, slugs: list[str], scraper) -> BenchmarkResult:
         """
         Processes slugs one-by-one in the calling thread.
 
@@ -211,7 +218,7 @@ class Benchmark:
                 if product:
                     processed += 1
                 # Note: we intentionally skip DB write in benchmarks.
-            except Exception:
+            except Exception:  # noqa: BLE001
                 errors += 1
 
         elapsed = time.perf_counter() - start
@@ -225,7 +232,7 @@ class Benchmark:
         )
 
     def _run_parallel(
-        self, store: str, slugs: List[str], scraper, workers: int
+        self, store: str, slugs: list[str], scraper, workers: int
     ) -> BenchmarkResult:
         """
         Processes slugs concurrently using a ``ThreadPoolExecutor``.
@@ -244,14 +251,16 @@ class Benchmark:
         processed = errors = 0
         start = time.perf_counter()
 
-        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"bench-{store}") as ex:
+        with ThreadPoolExecutor(
+            max_workers=workers, thread_name_prefix=f"bench-{store}"
+        ) as ex:
             futures = {ex.submit(scraper.process_product, slug): slug for slug in slugs}
             for future in as_completed(futures):
                 try:
                     product = future.result()
                     if product:
                         processed += 1
-                except Exception:
+                except Exception:  # noqa: BLE001
                     errors += 1
 
         elapsed = time.perf_counter() - start

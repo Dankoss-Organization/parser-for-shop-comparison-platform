@@ -7,8 +7,10 @@ correctly mapped to the system's unified product schema, handling prices,
 measurements, promotional tags, and missing data gracefully.
 """
 
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
+
 from scrapers.fora.adapter import ForaAdapter
 
 
@@ -76,7 +78,7 @@ class TestForaAdapter:
                 "parameters": [
                     {"key": "trademark", "value": "Milka"},
                     {"key": "country", "value": "Україна"},
-                    {"key": "calorie", "value": "532/2225"}
+                    {"key": "calorie", "value": "532/2225"},
                 ],
                 "bubbles": [{"id": "natsionalnyi-keshbek"}],
                 "mainImage": "raw_main.png",
@@ -86,7 +88,7 @@ class TestForaAdapter:
                 "unitStep": 1,
                 "calcStoreQuantity": 15,
                 "rating": 4.0,
-                "votesCount": 10
+                "votesCount": 10,
             }
         }
 
@@ -116,7 +118,7 @@ class TestForaAdapter:
         assert result["measurements"]["unit"] == "g"
 
         # 5. Image validation (Should use the injected mock_media_proxy response)
-        assert result["media"]["main_image"] == "https://mocked.cloudinary.url/image.png"
+        assert result["main_image"] == "https://mocked.cloudinary.url/image.png"
 
     def test_normalize_regular_price_no_discount(self, adapter, mock_media_proxy):
         """
@@ -155,7 +157,7 @@ class TestForaAdapter:
                 "name": "Товар без інфи",
                 "parameters": None,  # Might be None instead of an empty list []
                 "bubbles": None,
-                "category": None
+                "category": None,
             }
         }
 

@@ -1,12 +1,17 @@
 import os
-import requests
-import cloudinary
-import cloudinary.uploader
-import cloudinary.api
-from cloudinary.exceptions import NotFound
-from typing import Optional, Dict, Tuple, Any
 
-from config import STORAGE_DIR, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+import cloudinary
+import cloudinary.api
+import cloudinary.uploader
+import requests
+from cloudinary.exceptions import NotFound
+
+from config import (
+    CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET,
+    CLOUDINARY_CLOUD_NAME,
+    STORAGE_DIR,
+)
 
 
 class CloudinaryImageProxy:
@@ -37,21 +42,21 @@ class CloudinaryImageProxy:
                 api_key=CLOUDINARY_API_KEY,
                 api_secret=CLOUDINARY_API_SECRET,
                 secure=True,
-                max_connections = 16
+                max_connections=16,
             )
             CloudinaryImageProxy._initialized = True
 
         os.makedirs(STORAGE_DIR, exist_ok=True)
 
     def process_image(
-            self,
-            raw_url: str,
-            product_sku: str,
-            suffix: str,
-            headers: Dict[str, str],
-            folder_name: str = "products",
-            fallback_replace: Optional[Tuple[str, str]] = None
-    ) -> Optional[str]:
+        self,
+        raw_url: str,
+        product_sku: str,
+        suffix: str,
+        headers: dict[str, str],
+        folder_name: str = "products",
+        fallback_replace: tuple[str, str] | None = None,
+    ) -> str | None:
         """
         Processes a raw image URL through a three-step caching and upload pipeline.
 
@@ -101,8 +106,8 @@ class CloudinaryImageProxy:
                 pass
 
             # 2. DOWNLOAD
-            ext = raw_url.split('.')[-1]
-            if len(ext) > 4 or '?' in ext:
+            ext = raw_url.split(".")[-1]
+            if len(ext) > 4 or "?" in ext:
                 ext = "jpg" if "silpo" in folder_name else "png"
 
             new_filename = f"{product_sku}_{suffix}.{ext}"
@@ -111,26 +116,31 @@ class CloudinaryImageProxy:
             print(f"    ⬇️ [ЗАВАНТАЖЕННЯ] Качаємо: {new_filename}...")
 
             if not os.path.exists(local_filepath):
-                response = requests.get(raw_url, headers=headers, stream=True, timeout=10)
+                response = requests.get(
+                    raw_url, headers=headers, stream=True, timeout=10
+                )
 
                 # Fallback logic (specifically for Silpo 404 errors)
                 if response.status_code == 404 and fallback_replace:
                     old_str, new_str = fallback_replace
                     if old_str in raw_url:
                         fallback_url = raw_url.replace(old_str, new_str)
-                        response = requests.get(fallback_url, headers=headers, stream=True, timeout=10)
+                        response = requests.get(
+                            fallback_url, headers=headers, stream=True, timeout=10
+                        )
 
                 response.raise_for_status()
 
-                with open(local_filepath, 'wb') as file:
-                    for chunk in response.iter_content(chunk_size=8192):
-                        file.write(chunk)
+                with open(local_filepath, "wb") as file:
+                    file.writelines(response.iter_content(chunk_size=8192))
 
             # 3. UPLOAD
             print(f"    ☁️ [ХМАРА] Відправляю {new_filename}...")
-            upload_result = cloudinary.uploader.upload(local_filepath, public_id=cloud_file_name, overwrite=True)
+            upload_result = cloudinary.uploader.upload(
+                local_filepath, public_id=cloud_file_name, overwrite=True
+            )
             return upload_result.get("secure_url")
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"    ⚠️ [УВАГА] Збій при завантаженні фото ({raw_url}): {e}")
             return raw_url

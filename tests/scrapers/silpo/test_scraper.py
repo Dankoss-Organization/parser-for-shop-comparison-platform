@@ -7,8 +7,10 @@ the tasks of product discovery and detailed data fetching to the
 underlying API client without making real network requests.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
+
 from scrapers.silpo.scraper import SilpoScraper
 
 
@@ -36,27 +38,24 @@ class TestSilpoScraper:
         # Create a scraper with fake dependencies
         return SilpoScraper(adapter=MagicMock(), media_proxy=MagicMock())
 
-    @patch('scrapers.silpo.scraper.SilpoApiClient.fetch_all_slugs')
-    def test_discover_slugs_calls_api(self, mock_fetch, scraper):
+    @patch("builtins.open")
+    @patch("scrapers.silpo.scraper.os.makedirs")
+    @patch("scrapers.silpo.scraper.os.path.exists", return_value=False)
+    @patch("scrapers.silpo.scraper.SilpoApiClient.fetch_all_slugs")
+    def test_discover_slugs_calls_api(
+        self, mock_fetch, _mock_exists, _mock_makedirs, _mock_open, scraper
+    ):
         """
-        Tests the delegation of the product discovery phase.
-
-        Verifies that the scraper correctly calls the appropriate API client
-        method to gather product slugs and passes the expected pagination
-        limit parameter.
-
-        Args:
-            mock_fetch (MagicMock): The mocked fetch_all_slugs method.
-            scraper (SilpoScraper): The scraper instance under test.
+        Tests the delegation of the product discovery phase when cache does not exist.
         """
         mock_fetch.return_value = ["slug1", "slug2"]
 
         result = scraper.discover_slugs()
 
         assert result == ["slug1", "slug2"]
-        mock_fetch.assert_called_once_with(max_pages=2)
+        mock_fetch.assert_called_once_with(max_pages=9999)
 
-    @patch('scrapers.silpo.scraper.SilpoApiClient.fetch_detailed_product')
+    @patch("scrapers.silpo.scraper.SilpoApiClient.fetch_detailed_product")
     def test_fetch_data_calls_api(self, mock_fetch, scraper):
         """
         Tests the delegation of detailed product data fetching.

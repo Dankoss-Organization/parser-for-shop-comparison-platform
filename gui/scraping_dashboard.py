@@ -25,18 +25,28 @@ Usage:
     >>> ScrapingDashboard().run()
 """
 
-import tkinter as tk
-from tkinter import ttk, scrolledtext, messagebox
-import threading
 import queue
-from typing import Dict, Optional
+import threading
+import tkinter as tk
 from datetime import datetime
+from tkinter import messagebox, scrolledtext, ttk
 
 from core.parallel_engine import ParallelScrapingEngine, ProgressEvent, ScrapeStats
 
 # All stores the platform knows about
-ALL_STORES = ["atb", "silpo", "fora", "varus", "novus", "megamarket",
-              "ekomarket", "torba", "ultramarket", "metro", "auchan"]
+ALL_STORES = [
+    "atb",
+    "silpo",
+    "fora",
+    "varus",
+    "novus",
+    "megamarket",
+    "ekomarket",
+    "torba",
+    "ultramarket",
+    "metro",
+    "auchan",
+]
 
 # Colour scheme
 BG_DARK = "#1e1e2e"
@@ -73,15 +83,16 @@ class StoreProgressCard(ttk.Frame):
         header.pack(fill="x")
 
         self._store_label = tk.Label(
-            header, text=self.store.upper(),
+            header,
+            text=self.store.upper(),
             font=("Segoe UI", 10, "bold"),
-            fg=ACCENT, bg=BG_CARD
+            fg=ACCENT,
+            bg=BG_CARD,
         )
         self._store_label.pack(side="left")
 
         self._pct_label = tk.Label(
-            header, text="0%",
-            font=FONT_MONO, fg=TEXT_DIM, bg=BG_CARD
+            header, text="0%", font=FONT_MONO, fg=TEXT_DIM, bg=BG_CARD
         )
         self._pct_label.pack(side="right")
 
@@ -89,16 +100,18 @@ class StoreProgressCard(ttk.Frame):
         self._bar.pack(fill="x", pady=(4, 2))
 
         self._status_label = tk.Label(
-            self, text="Очікування...",
-            font=("Segoe UI", 8), fg=TEXT_DIM, bg=BG_CARD,
-            anchor="w", wraplength=220
+            self,
+            text="Очікування...",
+            font=("Segoe UI", 8),
+            fg=TEXT_DIM,
+            bg=BG_CARD,
+            anchor="w",
+            wraplength=220,
         )
         self._status_label.pack(fill="x")
 
         self._detail_label = tk.Label(
-            self, text="",
-            font=("Segoe UI", 8), fg=TEXT_DIM, bg=BG_CARD,
-            anchor="w"
+            self, text="", font=("Segoe UI", 8), fg=TEXT_DIM, bg=BG_CARD, anchor="w"
         )
         self._detail_label.pack(fill="x")
 
@@ -118,8 +131,10 @@ class StoreProgressCard(ttk.Frame):
             level: Log level string (``"success"``, ``"error"``, etc.).
         """
         colour_map = {
-            "success": SUCCESS, "error": ERROR,
-            "warning": WARNING, "info": TEXT_MAIN,
+            "success": SUCCESS,
+            "error": ERROR,
+            "warning": WARNING,
+            "info": TEXT_MAIN,
         }
         colour = colour_map.get(level, TEXT_MAIN)
 
@@ -132,7 +147,9 @@ class StoreProgressCard(ttk.Frame):
             self._pct_label.config(text="—")
 
         # Truncate long messages for the card
-        short_msg = message[message.find("]") + 1:].strip() if "]" in message else message
+        short_msg = (
+            message[message.find("]") + 1 :].strip() if "]" in message else message
+        )
         if len(short_msg) > 38:
             short_msg = short_msg[:35] + "..."
         self._status_label.config(text=short_msg, fg=colour)
@@ -165,10 +182,10 @@ class ScrapingDashboard:
         self.root.geometry("1100x750")
         self.root.minsize(900, 600)
 
-        self._engine: Optional[ParallelScrapingEngine] = None
-        self._engine_thread: Optional[threading.Thread] = None
-        self._store_vars: Dict[str, tk.BooleanVar] = {}
-        self._store_cards: Dict[str, StoreProgressCard] = {}
+        self._engine: ParallelScrapingEngine | None = None
+        self._engine_thread: threading.Thread | None = None
+        self._store_vars: dict[str, tk.BooleanVar] = {}
+        self._store_cards: dict[str, StoreProgressCard] = {}
 
         self._setup_styles()
         self._build_ui()
@@ -182,13 +199,27 @@ class ScrapingDashboard:
         style.theme_use("clam")
         style.configure("TFrame", background=BG_DARK)
         style.configure("Card.TFrame", background=BG_CARD, relief="flat")
-        style.configure("TLabel", background=BG_DARK, foreground=TEXT_MAIN, font=FONT_UI)
-        style.configure("TCheckbutton", background=BG_PANEL, foreground=TEXT_MAIN, font=FONT_UI)
-        style.configure("TProgressbar", troughcolor=BG_PANEL, background=ACCENT, thickness=10)
-        style.configure("Start.TButton", font=("Segoe UI", 11, "bold"),
-                        background=ACCENT, foreground="#1e1e2e")
-        style.configure("Stop.TButton", font=("Segoe UI", 11, "bold"),
-                        background=ERROR, foreground="#1e1e2e")
+        style.configure(
+            "TLabel", background=BG_DARK, foreground=TEXT_MAIN, font=FONT_UI
+        )
+        style.configure(
+            "TCheckbutton", background=BG_PANEL, foreground=TEXT_MAIN, font=FONT_UI
+        )
+        style.configure(
+            "TProgressbar", troughcolor=BG_PANEL, background=ACCENT, thickness=10
+        )
+        style.configure(
+            "Start.TButton",
+            font=("Segoe UI", 11, "bold"),
+            background=ACCENT,
+            foreground="#1e1e2e",
+        )
+        style.configure(
+            "Stop.TButton",
+            font=("Segoe UI", 11, "bold"),
+            background=ERROR,
+            foreground="#1e1e2e",
+        )
         style.configure("TScale", background=BG_PANEL, troughcolor=BG_DARK)
         style.map("TCheckbutton", background=[("active", BG_PANEL)])
 
@@ -197,12 +228,18 @@ class ScrapingDashboard:
         top = tk.Frame(self.root, bg=BG_DARK, pady=10)
         top.pack(fill="x", padx=16)
 
-        tk.Label(top, text="🛒 Parallel Scraping Dashboard",
-                 font=FONT_TITLE, fg=ACCENT, bg=BG_DARK).pack(side="left")
+        tk.Label(
+            top,
+            text="🛒 Parallel Scraping Dashboard",
+            font=FONT_TITLE,
+            fg=ACCENT,
+            bg=BG_DARK,
+        ).pack(side="left")
 
         self._status_var = tk.StringVar(value="⏸ Готово")
-        tk.Label(top, textvariable=self._status_var,
-                 font=FONT_MONO, fg=TEXT_DIM, bg=BG_DARK).pack(side="right")
+        tk.Label(
+            top, textvariable=self._status_var, font=FONT_MONO, fg=TEXT_DIM, bg=BG_DARK
+        ).pack(side="right")
 
         # ── Main layout: left panel + right log ──────────────────────
         main = tk.Frame(self.root, bg=BG_DARK)
@@ -226,78 +263,129 @@ class ScrapingDashboard:
         self._build_controls()
 
     def _build_settings_panel(self, parent):
-        panel = tk.LabelFrame(parent, text="⚙ Налаштування",
-                              bg=BG_PANEL, fg=ACCENT, font=FONT_UI,
-                              bd=1, relief="flat", padx=8, pady=6)
+        panel = tk.LabelFrame(
+            parent,
+            text="⚙ Налаштування",
+            bg=BG_PANEL,
+            fg=ACCENT,
+            font=FONT_UI,
+            bd=1,
+            relief="flat",
+            padx=8,
+            pady=6,
+        )
         panel.pack(fill="x", pady=(0, 8))
 
-        tk.Label(panel, text="Потоків на магазин:", bg=BG_PANEL, fg=TEXT_MAIN,
-                 font=FONT_UI).pack(anchor="w")
+        tk.Label(
+            panel, text="Потоків на магазин:", bg=BG_PANEL, fg=TEXT_MAIN, font=FONT_UI
+        ).pack(anchor="w")
 
         self._workers_var = tk.IntVar(value=4)
         workers_frame = tk.Frame(panel, bg=BG_PANEL)
         workers_frame.pack(fill="x")
 
         self._workers_scale = ttk.Scale(
-            workers_frame, from_=1, to=16,
-            variable=self._workers_var, orient="horizontal",
+            workers_frame,
+            from_=1,
+            to=16,
+            variable=self._workers_var,
+            orient="horizontal",
             command=lambda _: self._workers_label.config(
-                text=str(self._workers_var.get()))
+                text=str(self._workers_var.get())
+            ),
         )
         self._workers_scale.pack(side="left", fill="x", expand=True)
         self._workers_label = tk.Label(
-            workers_frame, text="4", width=3,
-            bg=BG_PANEL, fg=ACCENT, font=FONT_MONO
+            workers_frame, text="4", width=3, bg=BG_PANEL, fg=ACCENT, font=FONT_MONO
         )
         self._workers_label.pack(side="left")
 
     def _build_store_selector(self, parent):
-        panel = tk.LabelFrame(parent, text="🏪 Магазини",
-                              bg=BG_PANEL, fg=ACCENT, font=FONT_UI,
-                              bd=1, relief="flat", padx=8, pady=6)
+        panel = tk.LabelFrame(
+            parent,
+            text="🏪 Магазини",
+            bg=BG_PANEL,
+            fg=ACCENT,
+            font=FONT_UI,
+            bd=1,
+            relief="flat",
+            padx=8,
+            pady=6,
+        )
         panel.pack(fill="x", pady=(0, 8))
 
         btn_frame = tk.Frame(panel, bg=BG_PANEL)
         btn_frame.pack(fill="x", pady=(0, 4))
-        tk.Button(btn_frame, text="Всі", command=self._select_all,
-                  bg=BG_CARD, fg=TEXT_MAIN, font=("Segoe UI", 8),
-                  relief="flat", cursor="hand2").pack(side="left", padx=(0, 4))
-        tk.Button(btn_frame, text="Жодного", command=self._select_none,
-                  bg=BG_CARD, fg=TEXT_MAIN, font=("Segoe UI", 8),
-                  relief="flat", cursor="hand2").pack(side="left")
+        tk.Button(
+            btn_frame,
+            text="Всі",
+            command=self._select_all,
+            bg=BG_CARD,
+            fg=TEXT_MAIN,
+            font=("Segoe UI", 8),
+            relief="flat",
+            cursor="hand2",
+        ).pack(side="left", padx=(0, 4))
+        tk.Button(
+            btn_frame,
+            text="Жодного",
+            command=self._select_none,
+            bg=BG_CARD,
+            fg=TEXT_MAIN,
+            font=("Segoe UI", 8),
+            relief="flat",
+            cursor="hand2",
+        ).pack(side="left")
 
         grid = tk.Frame(panel, bg=BG_PANEL)
         grid.pack(fill="x")
         for i, store in enumerate(ALL_STORES):
             var = tk.BooleanVar(value=store in ("atb", "silpo"))
             self._store_vars[store] = var
-            cb = ttk.Checkbutton(grid, text=store, variable=var,
-                                 style="TCheckbutton")
+            cb = ttk.Checkbutton(grid, text=store, variable=var, style="TCheckbutton")
             cb.grid(row=i // 2, column=i % 2, sticky="w", padx=2)
 
     def _build_cards_panel(self, parent):
         self._cards_outer = tk.LabelFrame(
-            parent, text="📊 Прогрес",
-            bg=BG_PANEL, fg=ACCENT, font=FONT_UI,
-            bd=1, relief="flat", padx=4, pady=4
+            parent,
+            text="📊 Прогрес",
+            bg=BG_PANEL,
+            fg=ACCENT,
+            font=FONT_UI,
+            bd=1,
+            relief="flat",
+            padx=4,
+            pady=4,
         )
         self._cards_outer.pack(fill="both", expand=True)
 
     def _build_log_panel(self, parent):
         header = tk.Frame(parent, bg=BG_DARK)
         header.pack(fill="x", pady=(0, 4))
-        tk.Label(header, text="📋 Лог", font=FONT_TITLE,
-                 fg=ACCENT, bg=BG_DARK).pack(side="left")
-        tk.Button(header, text="Очистити", command=self._clear_log,
-                  bg=BG_CARD, fg=TEXT_DIM, font=("Segoe UI", 8),
-                  relief="flat", cursor="hand2").pack(side="right")
+        tk.Label(header, text="📋 Лог", font=FONT_TITLE, fg=ACCENT, bg=BG_DARK).pack(
+            side="left"
+        )
+        tk.Button(
+            header,
+            text="Очистити",
+            command=self._clear_log,
+            bg=BG_CARD,
+            fg=TEXT_DIM,
+            font=("Segoe UI", 8),
+            relief="flat",
+            cursor="hand2",
+        ).pack(side="right")
 
         self._log = scrolledtext.ScrolledText(
-            parent, bg="#0f0f1a", fg=TEXT_MAIN,
-            font=FONT_MONO, wrap="word",
+            parent,
+            bg="#0f0f1a",
+            fg=TEXT_MAIN,
+            font=FONT_MONO,
+            wrap="word",
             insertbackground=TEXT_MAIN,
             selectbackground=BG_CARD,
-            relief="flat", state="disabled"
+            relief="flat",
+            state="disabled",
         )
         self._log.pack(fill="both", expand=True)
 
@@ -313,14 +401,21 @@ class ScrapingDashboard:
         bar.pack(fill="x", padx=16, pady=(0, 12))
 
         self._start_btn = ttk.Button(
-            bar, text="▶  Запустити", style="Start.TButton",
-            command=self._on_start, cursor="hand2"
+            bar,
+            text="▶  Запустити",
+            style="Start.TButton",
+            command=self._on_start,
+            cursor="hand2",
         )
         self._start_btn.pack(side="left", padx=(0, 8))
 
         self._stop_btn = ttk.Button(
-            bar, text="⏹  Зупинити", style="Stop.TButton",
-            command=self._on_stop, state="disabled", cursor="hand2"
+            bar,
+            text="⏹  Зупинити",
+            style="Stop.TButton",
+            command=self._on_stop,
+            state="disabled",
+            cursor="hand2",
         )
         self._stop_btn.pack(side="left")
 
@@ -330,8 +425,9 @@ class ScrapingDashboard:
             bar, variable=self._overall_var, mode="determinate", length=300
         )
         self._overall_bar.pack(side="right", padx=(8, 0))
-        tk.Label(bar, text="Загальний прогрес:",
-                 bg=BG_PANEL, fg=TEXT_DIM, font=FONT_UI).pack(side="right")
+        tk.Label(
+            bar, text="Загальний прогрес:", bg=BG_PANEL, fg=TEXT_DIM, font=FONT_UI
+        ).pack(side="right")
 
     # ------------------------------------------------------------------
     # Engine lifecycle
@@ -362,9 +458,9 @@ class ScrapingDashboard:
             self._store_cards[store] = card
 
         self._log_line(
-            f"{'─'*60}\n▶ Старт парсингу | {datetime.now():%H:%M:%S} | "
-            f"Магазини: {', '.join(selected)} | Потоків: {self._workers_var.get()}\n{'─'*60}",
-            "dim"
+            f"{'─' * 60}\n▶ Старт парсингу | {datetime.now():%H:%M:%S} | "
+            f"Магазини: {', '.join(selected)} | Потоків: {self._workers_var.get()}\n{'─' * 60}",
+            "dim",
         )
 
         workers = self._workers_var.get()
@@ -387,15 +483,18 @@ class ScrapingDashboard:
         """Runs the engine and schedules UI update on completion."""
         try:
             self._engine.run()
-        except Exception as exc:
-            self.root.after(0, lambda: self._log_line(f"❌ Критична помилка: {exc}", "error"))
+        except Exception as exc:  # noqa: BLE001
+            err_msg = f"❌ Критична помилка: {exc}"
+            self.root.after(0, lambda msg=err_msg: self._log_line(msg, "error"))
         finally:
             self.root.after(0, self._on_engine_done)
 
     def _on_stop(self):
         if self._engine:
             self._engine.stop()
-            self._log_line("⏹ Зупинку запитано — чекаємо завершення поточних запитів...", "warning")
+            self._log_line(
+                "⏹ Зупинку запитано — чекаємо завершення поточних запитів...", "warning"
+            )
             self._stop_btn.config(state="disabled")
 
     def _on_engine_done(self):
@@ -404,8 +503,8 @@ class ScrapingDashboard:
         self._status_var.set("✅ Завершено")
         self._overall_var.set(100)
         self._log_line(
-            f"{'─'*60}\n✅ Парсинг завершено | {datetime.now():%H:%M:%S}\n{'─'*60}",
-            "success"
+            f"{'─' * 60}\n✅ Парсинг завершено | {datetime.now():%H:%M:%S}\n{'─' * 60}",
+            "success",
         )
 
     # ------------------------------------------------------------------
@@ -443,7 +542,6 @@ class ScrapingDashboard:
 
     def _on_progress_event(self, event):
         """Fallback callback for CLI mode (not used in GUI)."""
-        pass
 
     def _apply_event(self, event: ProgressEvent):
         """Applies a progress event to the GUI (runs on main thread)."""

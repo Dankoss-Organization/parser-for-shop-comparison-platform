@@ -1,6 +1,7 @@
-from typing import Optional, Any
-from .normalizer import clean_text
+from typing import Any
+
 from .ml_matcher import MLMatcher
+from .normalizer import clean_text
 
 
 class SlowTrackPipeline:
@@ -27,7 +28,7 @@ class SlowTrackPipeline:
         self.repo = repo
         self.ml_matcher = MLMatcher()
 
-    def find_match(self, item: dict) -> Optional[str]:
+    def find_match(self, item: dict) -> str | None:
         """
         Attempts to find a matching global product in the database for a scraped item.
 
@@ -79,9 +80,7 @@ class SlowTrackPipeline:
 
         # Етап 4: ML Embeddings
         best_match_id, score = self.ml_matcher.get_best_match(
-            new_item_clean,
-            candidate_names_clean,
-            candidates
+            new_item_clean, candidate_names_clean, candidates
         )
 
         print(f"   🤖 ML Аналіз: '{new_item_clean}' -> Збіг {score * 100:.1f}%")

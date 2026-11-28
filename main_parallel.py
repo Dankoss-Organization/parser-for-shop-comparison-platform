@@ -29,6 +29,7 @@ logging.basicConfig(
 def run_gui():
     """Launches the Tkinter dashboard."""
     from gui.scraping_dashboard import ScrapingDashboard
+
     ScrapingDashboard().run()
 
 
@@ -72,17 +73,21 @@ def run_cli(stores, workers):
 def main():
     parser = argparse.ArgumentParser(description="Parallel scraping engine")
     parser.add_argument(
-        "--no-gui", action="store_true",
-        help="Run in headless CLI mode (no Tkinter window)."
+        "--no-gui",
+        action="store_true",
+        help="Run in headless CLI mode (no Tkinter window).",
     )
     parser.add_argument(
-        "--stores", nargs="+",
+        "--stores",
+        nargs="+",
         default=["atb", "silpo", "fora", "varus"],
-        help="Stores to scrape (space-separated). Default: atb silpo fora varus"
+        help="Stores to scrape (space-separated). Default: atb silpo fora varus",
     )
     parser.add_argument(
-        "--workers", type=int, default=4,
-        help="Number of worker threads per store. Default: 4"
+        "--workers",
+        type=int,
+        default=4,
+        help="Number of worker threads per store. Default: 4",
     )
     args = parser.parse_args()
 

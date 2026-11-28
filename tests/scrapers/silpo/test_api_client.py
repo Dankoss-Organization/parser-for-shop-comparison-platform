@@ -7,9 +7,11 @@ the testing of successful data retrieval, error handling, and complex
 pagination logic without making actual network calls.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
 import requests
-from unittest.mock import patch, MagicMock
+
 from scrapers.silpo.api_client import SilpoApiClient
 
 
@@ -23,7 +25,7 @@ class TestSilpoApiClient:
     when no more data is available.
     """
 
-    @patch('scrapers.silpo.api_client.requests.get')
+    @patch("scrapers.silpo.api_client.requests.get")
     def test_fetch_detailed_product_success(self, mock_get):
         """
         Tests the successful retrieval of detailed product information.
@@ -46,7 +48,7 @@ class TestSilpoApiClient:
         # Verify that exactly one GET request was executed
         mock_get.assert_called_once()
 
-    @patch('scrapers.silpo.api_client.requests.get')
+    @patch("scrapers.silpo.api_client.requests.get")
     def test_fetch_detailed_product_error(self, mock_get):
         """
         Tests error handling during detailed product retrieval.
@@ -64,52 +66,37 @@ class TestSilpoApiClient:
 
         assert "Відмова API Сільпо" in str(exc_info.value)
 
-    @patch('scrapers.silpo.api_client.requests.get')
-    def test_fetch_all_slugs_pagination(self, mock_get):
+    @patch("scrapers.silpo.api_client.time.sleep")
+    @patch("scrapers.silpo.api_client.requests.get")
+    def test_fetch_all_slugs_pagination(self, mock_get, _mock_sleep):
         """
         Tests the product discovery phase across multiple pages.
-
-        Simulates a paginated API response sequence to verify that the
-        client accurately aggregates product slugs from multiple pages.
-
-        Args:
-            mock_get (MagicMock): The mocked requests.get method.
         """
-        # Response for the 1st page (2 items)
         mock_resp_p1 = MagicMock()
         mock_resp_p1.json.return_value = {
             "items": [{"slug": "apple"}, {"slug": "pear"}]
         }
 
-        # Response for the 2nd page (1 item)
         mock_resp_p2 = MagicMock()
-        mock_resp_p2.json.return_value = {
-            "items": [{"slug": "orange"}]
-        }
+        mock_resp_p2.json.return_value = {"items": [{"slug": "orange"}]}
 
-        # Set up the sequence of responses
-        mock_get.side_effect = [mock_resp_p1, mock_resp_p2]
+        mock_resp_empty = MagicMock()
+        mock_resp_empty.json.return_value = {"items": []}
 
-        # Call the method with a maximum of 2 pages
+        mock_get.side_effect = [mock_resp_p1, mock_resp_p2, *([mock_resp_empty] * 17)]
+
         slugs = SilpoApiClient.fetch_all_slugs(max_pages=2)
 
-        # Verify that all 3 unique items were collected
         assert len(slugs) == 3
         assert "apple" in slugs
         assert "orange" in slugs
-        assert mock_get.call_count == 2
+        assert mock_get.call_count == 19
 
-    @patch('scrapers.silpo.api_client.requests.get')
-    def test_fetch_all_slugs_empty_stop(self, mock_get):
+    @patch("scrapers.silpo.api_client.time.sleep")
+    @patch("scrapers.silpo.api_client.requests.get")
+    def test_fetch_all_slugs_empty_stop(self, mock_get, _mock_sleep):
         """
-        Tests the early termination of the pagination loop.
-
-        Verifies that if the API returns an empty items list before
-        reaching the `max_pages` limit, the client correctly breaks
-        the loop to prevent unnecessary network requests.
-
-        Args:
-            mock_get (MagicMock): The mocked requests.get method.
+        Tests the early termination of the pagination loop per category.
         """
         mock_resp_empty = MagicMock()
         mock_resp_empty.json.return_value = {"items": []}
@@ -117,7 +104,5 @@ class TestSilpoApiClient:
 
         slugs = SilpoApiClient.fetch_all_slugs(max_pages=5)
 
-        # Despite a limit of 5 pages, there should be only 1 call
-        # because the first response's items list is empty
         assert slugs == []
-        assert mock_get.call_count == 1
+        assert mock_get.call_count == 18

@@ -7,8 +7,10 @@ correctly mapped to the system's unified product schema, handling complex
 pricing tiers, bulk discounts, measurements, and promotional tags gracefully.
 """
 
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
+
 from scrapers.silpo.adapter import SilpoAdapter
 
 
@@ -41,7 +43,9 @@ class TestSilpoAdapter:
             MagicMock: A mocked proxy that constantly returns a static fake image URL.
         """
         proxy = MagicMock()
-        proxy.process_image.return_value = "https://mocked.cloudinary.url/silpo_img.webp"
+        proxy.process_image.return_value = (
+            "https://mocked.cloudinary.url/silpo_img.webp"
+        )
         return proxy
 
     def test_normalize_empty_data(self, adapter, mock_media_proxy):
@@ -80,25 +84,21 @@ class TestSilpoAdapter:
             "descriptionRich": "Смачна суміш",
             "path": [
                 {"title": "Заморожена продукція"},
-                {"title": "Овочі і фрукти заморожені"}
+                {"title": "Овочі і фрукти заморожені"},
             ],
             "attributeGroups": [
                 {
                     "attributes": [
                         {"attribute": {"key": "country"}, "value": {"title": "Польща"}},
                         {"attribute": {"key": "calorie"}, "value": {"key": "36/153"}},
-                        {"attribute": {"key": "proteins"}, "value": {"title": "1.9"}}
+                        {"attribute": {"key": "proteins"}, "value": {"title": "1.9"}},
                     ]
                 }
             ],
             "promotions": [{"id": "national-cashback"}],
             "promotionsDetails": [{"stopAt": "2026-04-21T00:00:00+00:00"}],
-            "specialPrices": [
-                {"type": "from", "count": 3, "price": 89.0}
-            ],
-            "media": [
-                "fb656b2d-fefc-46df-9cc2-5cceeb3f553e.png"
-            ]
+            "specialPrices": [{"type": "from", "count": 3, "price": 89.0}],
+            "media": ["fb656b2d-fefc-46df-9cc2-5cceeb3f553e.png"],
         }
 
         result = adapter.normalize(raw_json, mock_media_proxy)
@@ -139,17 +139,19 @@ class TestSilpoAdapter:
         assert spec_attr["description"] == "Смачна суміш"
 
         # 6. Media and image proxy validation
-        assert result["media"]["main_image"] == "https://mocked.cloudinary.url/silpo_img.webp"
+        assert result["main_image"] == "https://mocked.cloudinary.url/silpo_img.webp"
 
         # Verify that the media_proxy was called with the correct fallback parameters for Silpo
         mock_media_proxy.process_image.assert_called_with(
             raw_url="https://images.silpo.ua/v2/products/1000x1000/webp/fb656b2d-fefc-46df-9cc2-5cceeb3f553e.png",
             product_sku="silpo_886097",
             suffix="main",
-            headers=pytest.approx(mock_media_proxy.process_image.call_args[1]['headers']),
+            headers=pytest.approx(
+                mock_media_proxy.process_image.call_args[1]["headers"]
+            ),
             # Ignoring strict header comparison here as it uses mocked or imported dicts
             folder_name="silpo_products",
-            fallback_replace=("1000x1000/webp/", "")
+            fallback_replace=("1000x1000/webp/", ""),
         )
 
     def test_normalize_weight_product_no_discount(self, adapter, mock_media_proxy):
@@ -167,16 +169,20 @@ class TestSilpoAdapter:
             "oldPrice": 0,  # Silpo often returns 0 or null for the regular price
             "ratio": "кг",
             "displayRatio": "1 кг",
-            "attributeGroups": []
+            "attributeGroups": [],
         }
 
         result = adapter.normalize(raw_json, mock_media_proxy)
 
-        assert result["pricing_logic"]["sales_unit"] == "weight"  # because ratio != "шт"
+        assert (
+            result["pricing_logic"]["sales_unit"] == "weight"
+        )  # because ratio != "шт"
 
         offer = result["offers"][0]
         assert offer["pricing"]["current_price"] == 25.0
-        assert offer["pricing"]["regular_price"] == 25.0  # Must fallback to current_price if oldPrice is 0
+        assert (
+            offer["pricing"]["regular_price"] == 25.0
+        )  # Must fallback to current_price if oldPrice is 0
         assert offer["pricing"]["discount_percent"] == 0
         assert len(offer["pricing"]["bulk_discounts"]) == 0
 
@@ -195,11 +201,11 @@ class TestSilpoAdapter:
                 {
                     "type": "every",  # Indicates 'every N-th item'
                     "count": 2,
-                    "price": 1.0
+                    "price": 1.0,
                 }
             ],
             "ratio": "шт",
-            "displayRatio": "1 шт"
+            "displayRatio": "1 шт",
         }
 
         result = adapter.normalize(raw_json, mock_media_proxy)
@@ -224,7 +230,7 @@ class TestSilpoAdapter:
             "price": 500.0,
             "promotions": [
                 {"id": "only_online"}  # Silpo's tag for online-exclusive items
-            ]
+            ],
         }
 
         result = adapter.normalize(raw_json, mock_media_proxy)

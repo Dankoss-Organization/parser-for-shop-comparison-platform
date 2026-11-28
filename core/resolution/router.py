@@ -1,6 +1,8 @@
-from typing import Dict, Any
-from database.repository import Repository
+from typing import Any
+
 from database.db_manager import SessionLocal
+from database.repository import Repository
+
 from .pipeline import SlowTrackPipeline
 
 
@@ -33,7 +35,7 @@ class EntityRouter:
         self.repo = Repository(self.db)
         self.slow_track = SlowTrackPipeline(self.repo)
 
-    def process_scraped_item(self, scraped_item: Dict[str, Any]) -> None:
+    def process_scraped_item(self, scraped_item: dict[str, Any]) -> None:
         """
         Processes a single unified product dictionary and persists it to the database.
 
@@ -65,7 +67,9 @@ class EntityRouter:
         # ⚡ FAST TRACK
         existing_offer = self.repo.find_offer_by_store_sku(store_sku)
         if existing_offer:
-            print(f"⚡ Fast Track: Оновлюємо ціну ({current_price} грн) для SKU {store_sku}")
+            print(
+                f"⚡ Fast Track: Оновлюємо ціну ({current_price} грн) для SKU {store_sku}"
+            )
             self.repo.update_offer_price(existing_offer.id, current_price)
             return
 

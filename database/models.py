@@ -6,24 +6,28 @@ the core relationships between global products, store-specific offers, and
 historical pricing data stored in a PostgreSQL database.
 """
 
-from sqlalchemy import Column, String, Float, Boolean, DateTime, ForeignKey, Integer
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import relationship, declarative_base
-from datetime import datetime, timezone
 import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, String
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
 
+
 class Category(Base):
-    __tablename__ = 'pr_categories'  # Твоя таблиця
+    __tablename__ = "pr_categories"  # Твоя таблиця
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String, nullable=False)
-    parent_id = Column(String, ForeignKey('pr_categories.id'), nullable=True)
+    parent_id = Column(String, ForeignKey("pr_categories.id"), nullable=True)
 
     # Relationship для отримання підкатегорій (опціонально, але корисно)
     subcategories = relationship("Category")
-    products = relationship("Product", back_populates="category", foreign_keys="[Product.category_id]")
+    products = relationship(
+        "Product", back_populates="category", foreign_keys="[Product.category_id]"
+    )
 
 
 class Product(Base):
@@ -47,7 +51,8 @@ class Product(Base):
         offers (relationship): A one-to-many relationship linking this global
             product to its various store-specific offers.
     """
-    __tablename__ = 'product'
+
+    __tablename__ = "product"
 
     id = Column(String, primary_key=True)
     productId = Column(String)
@@ -56,7 +61,7 @@ class Product(Base):
     country = Column(String)
     raw_main_image = Column(String)
     main_image = Column(String)
-    category_id = Column(String, ForeignKey('pr_categories.id'), nullable=True)
+    category_id = Column(String, ForeignKey("pr_categories.id"), nullable=True)
     category = relationship("Category", back_populates="products")
 
     # JSON fields for flexible schemaless data
@@ -78,9 +83,10 @@ class Product(Base):
     is_national_cashback_eligible = Column(Boolean, default=False)
 
     # Timestamps
-    createdAt = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updatedAt = Column(DateTime, default=lambda: datetime.now(timezone.utc),
-                       onupdate=lambda: datetime.now(timezone.utc))
+    createdAt = Column(DateTime, default=lambda: datetime.now(UTC))
+    updatedAt = Column(
+        DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC)
+    )
 
     # Relationships
     offers = relationship("Offer", back_populates="product")
@@ -101,20 +107,22 @@ class Offer(Base):
         store_sku (String): The exact item ID used by the store's internal system (indexed).
         current_price (Float): The absolute current selling price in UAH.
     """
-    __tablename__ = 'offers'
+
+    __tablename__ = "offers"
 
     id = Column(String, primary_key=True)
     store_id = Column(String)
-    product_id = Column(String, ForeignKey('product.id'))
+    product_id = Column(String, ForeignKey("product.id"))
 
     store_sku = Column(String, index=True, nullable=True)
 
     current_price = Column(Float)  # Price is strictly numerical for calculations
     discount_price = Column(Float, nullable=True)
     discount_condition = Column(String, nullable=True)
-    createdAt = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updatedAt = Column(DateTime, default=lambda: datetime.now(timezone.utc),
-                       onupdate=lambda: datetime.now(timezone.utc))
+    createdAt = Column(DateTime, default=lambda: datetime.now(UTC))
+    updatedAt = Column(
+        DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC)
+    )
 
     # Relationships
     product = relationship("Product", back_populates="offers")
@@ -130,7 +138,7 @@ class PriceHistory(Base):
     regular_price = Column(Float, nullable=False)
 
     # Інтервали дії ціни
-    start_date = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    start_date = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
     end_date = Column(DateTime, nullable=True)  # Поки ціна актуальна, це поле пусте
 
     offer = relationship("Offer", backref="price_history")

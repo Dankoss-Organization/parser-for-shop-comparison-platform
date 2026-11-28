@@ -7,8 +7,10 @@ with the underlying API client to discover product slugs and fetch
 detailed product data, while properly handling internal API-level errors.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
+
 from scrapers.fora.scraper import ForaScraper
 
 
@@ -35,27 +37,24 @@ class TestForaScraper:
         """
         return ForaScraper(adapter=MagicMock(), media_proxy=MagicMock())
 
-    @patch('scrapers.fora.scraper.ForaApiClient.fetch_all_slugs')
-    def test_discover_slugs_success(self, mock_fetch, scraper):
+    @patch("builtins.open")
+    @patch("scrapers.fora.scraper.os.makedirs")
+    @patch("scrapers.fora.scraper.os.path.exists", return_value=False)
+    @patch("scrapers.fora.scraper.ForaApiClient.fetch_all_slugs")
+    def test_discover_slugs_success(
+        self, mock_fetch, _mock_exists, _mock_makedirs, _mock_open, scraper
+    ):
         """
-        Tests the successful discovery of product slugs.
-
-        Verifies that the scraper correctly calls the API client to retrieve
-        a list of slugs and applies the expected pagination constraints (max_pages=2).
-
-        Args:
-            mock_fetch (MagicMock): The mocked fetch_all_slugs method.
-            scraper (ForaScraper): The scraper instance under test.
+        Tests the successful discovery of product slugs when cache does not exist.
         """
         mock_fetch.return_value = ["item-1", "item-2"]
 
         slugs = scraper.discover_slugs()
 
         assert slugs == ["item-1", "item-2"]
-        # Verify that the method was called exactly once with the specific page limit
-        mock_fetch.assert_called_once_with(max_pages=2)
+        mock_fetch.assert_called_once_with(max_pages=9999)
 
-    @patch('scrapers.fora.scraper.ForaApiClient.fetch_detailed_product')
+    @patch("scrapers.fora.scraper.ForaApiClient.fetch_detailed_product")
     def test_fetch_data_success(self, mock_fetch_detail, scraper):
         """
         Tests successfully fetching raw data for a specific product slug.
@@ -75,7 +74,7 @@ class TestForaScraper:
         assert result == mock_data
         mock_fetch_detail.assert_called_once_with("moloko-slug")
 
-    @patch('scrapers.fora.scraper.ForaApiClient.fetch_detailed_product')
+    @patch("scrapers.fora.scraper.ForaApiClient.fetch_detailed_product")
     def test_fetch_data_with_api_error(self, mock_fetch_detail, scraper):
         """
         Tests error handling when the API returns a logical application error.
@@ -99,7 +98,7 @@ class TestForaScraper:
         # The scraper should return None, per the 'if not ErrorCode' logic
         assert result is None
 
-    @patch('scrapers.fora.scraper.ForaApiClient.fetch_detailed_product')
+    @patch("scrapers.fora.scraper.ForaApiClient.fetch_detailed_product")
     def test_fetch_data_empty_response(self, mock_fetch_detail, scraper):
         """
         Tests the handling of empty or None responses from the API client.

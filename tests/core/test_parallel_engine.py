@@ -12,20 +12,18 @@ Tests cover:
 
 import threading
 import time
-import pytest
+from contextlib import suppress
 from unittest.mock import MagicMock, patch
-from typing import List, Optional
 
 from core.parallel_engine import (
     ParallelScrapingEngine,
-    ProgressEvent,
     ScrapeStats,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers / fakes
 # ---------------------------------------------------------------------------
+
 
 def make_fake_product(slug: str) -> dict:
     """Returns a minimal product dict that looks like adapter output."""
@@ -33,7 +31,9 @@ def make_fake_product(slug: str) -> dict:
         "product_id": f"fake_{slug}",
         "canonical_name": f"Товар {slug}",
         "brand": "FakeBrand",
-        "offers": [{"sku": slug, "pricing": {"current_price": 99.9, "regular_price": 99.9}}],
+        "offers": [
+            {"sku": slug, "pricing": {"current_price": 99.9, "regular_price": 99.9}}
+        ],
     }
 
 
@@ -50,9 +50,9 @@ class FakeScraper:
 
     def __init__(
         self,
-        slugs: List[str],
-        fail_slugs: Optional[List[str]] = None,
-        none_slugs: Optional[List[str]] = None,
+        slugs: list[str],
+        fail_slugs: list[str] | None = None,
+        none_slugs: list[str] | None = None,
         delay: float = 0.0,
     ):
         self._slugs = slugs
@@ -60,10 +60,10 @@ class FakeScraper:
         self._none = set(none_slugs or [])
         self._delay = delay
 
-    def discover_slugs(self) -> List[str]:
+    def discover_slugs(self) -> list[str]:
         return list(self._slugs)
 
-    def process_product(self, slug: str) -> Optional[dict]:
+    def process_product(self, slug: str) -> dict | None:
         if self._delay:
             time.sleep(self._delay)
         if slug in self._fail:
@@ -76,6 +76,7 @@ class FakeScraper:
 # ---------------------------------------------------------------------------
 # ScrapeStats tests
 # ---------------------------------------------------------------------------
+
 
 class TestScrapeStats:
     """Tests for the thread-safe statistics accumulator."""
@@ -133,7 +134,9 @@ class TestScrapeStats:
         """
         s = ScrapeStats(store="concurrent")
         threads = [
-            threading.Thread(target=lambda: [s.increment("processed") for _ in range(100)])
+            threading.Thread(
+                target=lambda: [s.increment("processed") for _ in range(100)]
+            )
             for _ in range(20)
         ]
         for t in threads:
@@ -147,6 +150,7 @@ class TestScrapeStats:
 # ---------------------------------------------------------------------------
 # ParallelScrapingEngine tests
 # ---------------------------------------------------------------------------
+
 
 class TestParallelScrapingEngine:
     """Tests for the main parallel orchestration engine."""
@@ -338,6 +342,7 @@ class TestParallelScrapingEngine:
 # Sequential vs Parallel correctness comparison
 # ---------------------------------------------------------------------------
 
+
 class TestSequentialVsParallel:
     """
     Verifies that parallel execution produces the same results as sequential.
@@ -346,16 +351,14 @@ class TestSequentialVsParallel:
     parallelism must not affect the outcome, only the speed.
     """
 
-    def _run_sequential(self, scraper, slugs) -> List[dict]:
+    def _run_sequential(self, scraper, slugs) -> list[dict]:
         """Simulates sequential processing, returns list of products."""
         results = []
         for slug in slugs:
-            try:
+            with suppress(Exception):
                 p = scraper.process_product(slug)
                 if p:
                     results.append(p)
-            except Exception:
-                pass
         return results
 
     @patch("core.parallel_engine.EntityRouter")

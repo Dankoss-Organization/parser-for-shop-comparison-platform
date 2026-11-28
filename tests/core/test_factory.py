@@ -7,9 +7,10 @@ based on the provided store name and handles errors gracefully.
 """
 
 import pytest
+
 from core.factory import ParserFactory
-from scrapers.silpo.scraper import SilpoScraper
 from scrapers.fora.scraper import ForaScraper
+from scrapers.silpo.scraper import SilpoScraper
 
 
 class TestParserFactory:
@@ -50,10 +51,10 @@ class TestParserFactory:
         identifier (e.g., "atb") is provided.
         """
         with pytest.raises(ValueError) as exc_info:
-            ParserFactory.create_scraper("atb")
+            ParserFactory.create_scraper("unknown_store")
 
         # Check both the occurrence of the error and the specific message content
-        assert "Магазин 'atb' не підтримується" in str(exc_info.value)
+        assert "Магазин 'unknown_store' не підтримується" in str(exc_info.value)
 
     def test_factory_is_case_insensitive(self):
         """

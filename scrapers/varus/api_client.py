@@ -18,8 +18,9 @@ Current approach:
 
 import json
 import logging
+from typing import Any, ClassVar
+
 import requests
-from typing import List, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -44,14 +45,16 @@ class VarusApiClient:
     """
 
     SHOP_ID = "57"
-    BASE_URL = "https://varus.ua/api/catalog/vue_storefront_catalog_2/product_v2/_search"
+    BASE_URL = (
+        "https://varus.ua/api/catalog/vue_storefront_catalog_2/product_v2/_search"
+    )
     PAGE_SIZE = 100  # Safe upper limit; Elasticsearch default max is 10 000
 
     # ------------------------------------------------------------------ #
     #  CATEGORY IDS                                                        #
     #  Grouped by section for readability. Add new IDs as needed.         #
     # ------------------------------------------------------------------ #
-    CATEGORY_IDS: List[int] = [
+    CATEGORY_IDS: ClassVar[list[int]] = [
         # Фрукти, овочі, горіхи
         53253,
         # М'ясо та напівфабрикати
@@ -72,21 +75,21 @@ class VarusApiClient:
         53273,
         # Кондитерські вироби та солодощі
         52971,
-        #Чай, кава, гарячі напої
+        # Чай, кава, гарячі напої
         52905,
-        #Вода, соки, напої
+        # Вода, соки, напої
         52956,
-        #Снеки
+        # Снеки
         52922,
-        #Заморожені продукти
+        # Заморожені продукти
         52962,
-        #Консервація та соління
+        # Консервація та соління
         58295,
-        #Тютюнові вироби
-        53249
+        # Тютюнові вироби
+        53249,
     ]
 
-    HEADERS = {
+    HEADERS: ClassVar[dict[str, str]] = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:151.0) "
             "Gecko/20100101 Firefox/151.0"
@@ -112,7 +115,7 @@ class VarusApiClient:
     # ------------------------------------------------------------------ #
 
     @classmethod
-    def fetch_all_slugs(cls) -> List[str]:
+    def fetch_all_slugs(cls) -> list[str]:
         """
         Collects product IDs from all configured categories.
 
@@ -137,7 +140,10 @@ class VarusApiClient:
             all_ids.update(ids_in_category)
             logger.info(
                 "[Varus] Категорія %d: %d товарів (%d нових). Всього: %d",
-                category_id, len(ids_in_category), new, len(all_ids),
+                category_id,
+                len(ids_in_category),
+                new,
+                len(all_ids),
             )
 
         return list(all_ids)
@@ -174,10 +180,12 @@ class VarusApiClient:
 
             try:
                 items = cls._get_items(params)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning(
                     "[Varus] Помилка для категорії %d (offset=%d): %s",
-                    category_id, offset, exc,
+                    category_id,
+                    offset,
+                    exc,
                 )
                 break
 
@@ -222,10 +230,22 @@ class VarusApiClient:
         return {
             "_availableFilters": [],
             "_appliedFilters": [
-                {"attribute": "visibility", "value": {"in": [2, 4]}, "scope": "default"},
+                {
+                    "attribute": "visibility",
+                    "value": {"in": [2, 4]},
+                    "scope": "default",
+                },
                 {"attribute": "status", "value": {"in": [0, 1]}, "scope": "default"},
-                {"attribute": "category_ids", "value": {"in": [category_id]}, "scope": "default"},
-                {"attribute": "sqpp_data_region_default.in_stock", "value": {"or": True}, "scope": "default"},
+                {
+                    "attribute": "category_ids",
+                    "value": {"in": [category_id]},
+                    "scope": "default",
+                },
+                {
+                    "attribute": "sqpp_data_region_default.in_stock",
+                    "value": {"or": True},
+                    "scope": "default",
+                },
             ],
             "_appliedSort": [{"field": "id", "options": {"order": "asc"}}],
             "_searchText": "",
@@ -236,7 +256,7 @@ class VarusApiClient:
     # ------------------------------------------------------------------ #
 
     @classmethod
-    def fetch_detailed_product(cls, product_id: str) -> Optional[Dict[str, Any]]:
+    def fetch_detailed_product(cls, product_id: str) -> dict[str, Any] | None:
         """
         Fetches full product data for a single product ID.
 
@@ -267,7 +287,7 @@ class VarusApiClient:
             items = cls._get_items(params)
             if items and isinstance(items[0], dict):
                 return items[0].get("_source", items[0])
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning("[Varus] Помилка деталей для %s: %s", product_id, exc)
 
         return None

@@ -9,9 +9,9 @@ Run:
 """
 
 import argparse
+import logging
 import os
 import sys
-import logging
 from datetime import datetime
 
 # Allow running from repo root
@@ -29,7 +29,7 @@ def save_markdown(report_text: str):
     """Writes the benchmark report to a Markdown file."""
     os.makedirs(os.path.dirname(RESULTS_PATH), exist_ok=True)
     with open(RESULTS_PATH, "w", encoding="utf-8") as f:
-        f.write(f"# Benchmark Results\n\n")
+        f.write("# Benchmark Results\n\n")
         f.write(f"_Generated: {datetime.now():%Y-%m-%d %H:%M:%S}_\n\n")
         f.write("## What was measured\n\n")
         f.write(
@@ -52,20 +52,26 @@ def save_markdown(report_text: str):
 def main():
     parser = argparse.ArgumentParser(description="Run scraping benchmarks")
     parser.add_argument(
-        "--stores", nargs="+", default=["atb"],
-        help="Stores to benchmark"
+        "--stores", nargs="+", default=["atb"], help="Stores to benchmark"
     )
     parser.add_argument(
-        "--slugs", type=int, default=20,
-        help="Max slugs per store per run (keep small for quick results)"
+        "--slugs",
+        type=int,
+        default=20,
+        help="Max slugs per store per run (keep small for quick results)",
     )
     parser.add_argument(
-        "--workers", nargs="+", type=int, default=[1, 2, 4, 8],
-        help="Thread counts to test in parallel mode"
+        "--workers",
+        nargs="+",
+        type=int,
+        default=[1, 2, 4, 8],
+        help="Thread counts to test in parallel mode",
     )
     args = parser.parse_args()
 
-    print(f"🏁 Starting benchmark: stores={args.stores}, slugs={args.slugs}, workers={args.workers}")
+    print(
+        f"🏁 Starting benchmark: stores={args.stores}, slugs={args.slugs}, workers={args.workers}"
+    )
     print("   (This may take a few minutes depending on network speed)\n")
 
     benchmark = Benchmark(

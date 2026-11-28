@@ -1,14 +1,11 @@
 import cloudscraper
 
+
 class AtbApiClient:
     def __init__(self):
         self.base_url = "https://www.atbmarket.com"
         self.scraper = cloudscraper.create_scraper(
-            browser={
-                'browser': 'chrome',
-                'platform': 'windows',
-                'desktop': True
-            }
+            browser={"browser": "chrome", "platform": "windows", "desktop": True}
         )
 
     def fetch_catalog_page(self, category_slug: str, page: int) -> str:
@@ -17,17 +14,16 @@ class AtbApiClient:
             response = self.scraper.get(url, timeout=15.0)
             response.raise_for_status()
             return response.text
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"⚠️ Помилка завантаження каталогу {url}: {e}")
             return ""
 
     def fetch_product_page(self, product_url_slug: str) -> str:
-
         url = f"{self.base_url}{product_url_slug}"
         try:
             response = self.scraper.get(url, timeout=15.0)
             response.raise_for_status()
             return response.text
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"⚠️ Помилка завантаження товару {url}: {e}")
             return ""

@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore cached product slug lists (false positives on product URLs)"
+paths = [
+  '''^cache/.*\.json$''',
+]

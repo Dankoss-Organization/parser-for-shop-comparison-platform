@@ -1,7 +1,8 @@
-import requests
 import json
 import os
 import re
+
+import requests
 
 
 def sync_varus_stores():
@@ -12,12 +13,20 @@ def sync_varus_stores():
     # Імітуємо реальний пошук, щоб сервер згенерував метадані фільтрів
     payload = {
         "_availableFilters": [
-            {"field": "has_promotion_in_stores", "scope": "catalog", "options": {"size": 10000}}
+            {
+                "field": "has_promotion_in_stores",
+                "scope": "catalog",
+                "options": {"size": 10000},
+            }
         ],
         "_appliedFilters": [
-            {"attribute": "status", "value": {"in": [1]}, "scope": "default"}  # Імітація: "дай активні товари"
+            {
+                "attribute": "status",
+                "value": {"in": [1]},
+                "scope": "default",
+            }  # Імітація: "дай активні товари"
         ],
-        "_searchText": ""
+        "_searchText": "",
     }
 
     params = {
@@ -26,9 +35,11 @@ def sync_varus_stores():
         "shop_id": 3,
         "request": json.dumps(payload),
         "request_format": "search-query",
-        "response_format": "compact"
+        "response_format": "compact",
     }
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    }
 
     try:
         response = requests.get(url, params=params, headers=headers, timeout=15)
@@ -45,16 +56,19 @@ def sync_varus_stores():
                 break
 
         if not stores_list:
-            print("❌ Не вдалося знайти список магазинів у відповіді API. Сервер повернув ключі:", list(data.keys()))
+            print(
+                "❌ Не вдалося знайти список магазинів у відповіді API. Сервер повернув ключі:",
+                list(data.keys()),
+            )
             return
 
         # Формуємо словник: { "Гарна_Назва": "ID" }
         formatted_stores = {}
         for store in stores_list:
-            raw_label = store['label']
-            clean_label = re.sub(r'\(ID=.*\)', '', raw_label).strip()
-            key = re.sub(r'[^a-zA-Zа-яА-ЯіїєІЇЄ0-9]+', '_', clean_label).strip('_')
-            formatted_stores[key] = store['value']
+            raw_label = store["label"]
+            clean_label = re.sub(r"\(ID=.*\)", "", raw_label).strip()
+            key = re.sub(r"[^a-zA-Zа-яА-ЯіїєІЇЄ0-9]+", "_", clean_label).strip("_")
+            formatted_stores[key] = store["value"]
 
         sorted_stores = dict(sorted(formatted_stores.items()))
 
@@ -63,7 +77,9 @@ def sync_varus_stores():
         # ==========================================
         config_path = os.path.join(os.getcwd(), "config.py")
         if not os.path.exists(config_path):
-            print(f"❌ Файл {config_path} не знайдено! Переконайся, що запускаєш з кореня проєкту.")
+            print(
+                f"❌ Файл {config_path} не знайдено! Переконайся, що запускаєш з кореня проєкту."
+            )
             return
 
         with open(config_path, "r", encoding="utf-8") as f:
@@ -71,11 +87,13 @@ def sync_varus_stores():
 
         stores_string = "VARUS_STORES = {\n"
         for k, v in sorted_stores.items():
-            stores_string += f"    \"{k}\": \"{v}\",\n"
+            stores_string += f'    "{k}": "{v}",\n'
         stores_string += "}"
 
         if "VARUS_STORES =" in content:
-            new_content = re.sub(r'VARUS_STORES\s*=\s*\{.*?\}', stores_string, content, flags=re.DOTALL)
+            new_content = re.sub(
+                r"VARUS_STORES\s*=\s*\{.*?\}", stores_string, content, flags=re.DOTALL
+            )
         else:
             new_content = content + "\n\n" + stores_string
 
@@ -84,7 +102,7 @@ def sync_varus_stores():
 
         print(f"✅ Успішно оновлено! Додано {len(sorted_stores)} магазинів у config.py")
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"❌ Помилка під час оновлення: {e}")
 
 

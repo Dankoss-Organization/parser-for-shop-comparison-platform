@@ -1,4 +1,4 @@
-from typing import List, Dict, Any, Optional
+from typing import Any
 
 
 class BaseScraper:
@@ -30,7 +30,7 @@ class BaseScraper:
         self.adapter = adapter
         self.media_proxy = media_proxy
 
-    def discover_slugs(self) -> List[str]:
+    def discover_slugs(self) -> list[str]:
         """
         Step 1 (Discovery Phase): Gathers a comprehensive list of all available
         product identifiers from the target store's catalog.
@@ -45,9 +45,11 @@ class BaseScraper:
         Raises:
             NotImplementedError: If the child class fails to implement this method.
         """
-        raise NotImplementedError(f"Method discover_slugs is not implemented for {self.__class__.__name__}!")
+        raise NotImplementedError(
+            f"Method discover_slugs is not implemented for {self.__class__.__name__}!"
+        )
 
-    def process_product(self, slug: str) -> Optional[Dict[str, Any]]:
+    def process_product(self, slug: str) -> dict[str, Any] | None:
         """
         The Template Method: Executes the unchangeable pipeline for a single product.
 
@@ -73,7 +75,7 @@ class BaseScraper:
         unified_data = self.adapter.normalize(raw_data, self.media_proxy)
         return unified_data
 
-    def fetch_data(self, slug: str) -> Optional[Dict[str, Any]]:
+    def fetch_data(self, slug: str) -> dict[str, Any] | None:
         """
         Fetches the raw, unformatted data for a specific product from the store's servers.
 
@@ -92,4 +94,6 @@ class BaseScraper:
         Raises:
             NotImplementedError: If the child class fails to implement this method.
         """
-        raise NotImplementedError("This method must be implemented by specific store scraper classes.")
+        raise NotImplementedError(
+            "This method must be implemented by specific store scraper classes."
+        )
