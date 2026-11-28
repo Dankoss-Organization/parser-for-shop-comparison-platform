@@ -6,13 +6,13 @@ before any imports happen, so tests run without needing real credentials
 or network access.
 """
 
-import sys
 import os
+import sys
 import types
 from unittest.mock import MagicMock
 
 # --- Set env vars before any project import ---
-os.environ.setdefault("DATABASE_URL", "postgresql://fake:fake@localhost/fake")
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg2://fake:fake@localhost/fake")
 
 # --- cloudinary: must be a proper package-like mock so submodule access works ---
 _cloudinary_pkg = types.ModuleType("cloudinary")
@@ -30,7 +30,6 @@ sys.modules["cloudinary.exceptions"] = _cloudinary_exceptions
 # --- All other external mocks ---
 for _mod in [
     "cloudscraper",
-    "requests",
     "dotenv",
     "sentence_transformers",
     "sklearn",

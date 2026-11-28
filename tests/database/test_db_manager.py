@@ -5,8 +5,10 @@ Verifies the correct initialization of the database session generator
 and ensures that database connections are properly opened and safely closed.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
+
 from database.db_manager import get_db
 
 
@@ -15,7 +17,7 @@ class TestDBManager:
     Test suite for database connection utilities.
     """
 
-    @patch('database.db_manager.SessionLocal')
+    @patch("database.db_manager.SessionLocal")
     def test_get_db_yields_session_and_closes(self, mock_session_local):
         """
         Tests the get_db generator function.

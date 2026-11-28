@@ -7,11 +7,12 @@ SQLAlchemy database session. It verifies querying, updating, and inserting
 logic for products and offers without requiring a live database connection.
 """
 
-import pytest
 from unittest.mock import MagicMock, patch
-from database.repository import Repository
+
+import pytest
+
 # Importing classes specifically in case they need to be passed as specs to mocks
-from database.models import Product, Offer
+from database.repository import Repository
 
 
 class TestRepository:
@@ -122,7 +123,9 @@ class TestRepository:
         assert len(results) == 1
         assert results[0].measurements["value"] == 300
 
-    @patch('database.repository.Product')  # Mocking the actual Product CLASS in the repository
+    @patch(
+        "database.repository.Product"
+    )  # Mocking the actual Product CLASS in the repository
     def test_create_product(self, mock_product_class, repository, mock_db):
         """
         Tests the creation of a new product and its insertion into the database.
@@ -139,10 +142,10 @@ class TestRepository:
         unified_item = {
             "product_id": "test_id",
             "canonical_name": "Test",
-            "specific_attributes": {}
+            "specific_attributes": {},
         }
 
-        with patch('database.repository.uuid.uuid4', return_value='fixed-uuid'):
+        with patch("database.repository.uuid.uuid4", return_value="fixed-uuid"):
             repository.create_product(unified_item)
 
         # Verifying that an attempt was made to add and commit the item to the database
@@ -165,7 +168,9 @@ class TestRepository:
         mock_existing.id = "old_id"
         mock_existing.current_price = 50.0
 
-        mock_db.query.return_value.filter.return_value.first.return_value = mock_existing
+        mock_db.query.return_value.filter.return_value.first.return_value = (
+            mock_existing
+        )
 
         offer_data = {"pricing": {"current_price": 60.0}}
         res_id = repository.create_offer("prod_1", offer_data, "sku_1")

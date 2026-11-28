@@ -9,6 +9,7 @@ measurement units).
 """
 
 import pytest
+
 from core.resolution.normalizer import clean_text
 
 
@@ -17,57 +18,55 @@ class TestNormalizer:
     A comprehensive collection of test cases for the `clean_text` function.
 
     This class groups all unit tests related to text normalization. It covers
-    standard input processing, whitespace handling, stop-word removal, 
+    standard input processing, whitespace handling, stop-word removal,
     false-positive prevention, and invalid data type handling.
     """
 
-    @pytest.mark.parametrize("input_text, expected", [
-        # 1. Basic lowercasing
-        ("МОЛОКО", "молоко"),
-        ("Сир Твердий", "сир твердий"),
-        ("kefir", "kefir"),
-
-        # 2. Punctuation and special character removal
-        ("Шоколад Milka!", "шоколад milka"),
-        ("Молоко, Яготинське", "молоко яготинське"),
-        ("Печиво (з горіхами)", "печиво горіхами"),
-        ("Сир «Голландський»", "сир голландський"),
-        ("Ціна: 100$", "ціна 100"),
-        ("Кефір 2.5%", "кефір 2 5"),  # Dot and % are replaced by spaces
-        ("Кока-кола", "кока кола"),
-
-        # 3. Whitespace normalization (extra spaces, tabs, newlines)
-        ("Сир    Твердий", "сир твердий"),
-        ("Йогурт\tПерсиковий", "йогурт персиковий"),
-        ("Банан \n 1 \n кг", "банан 1"),
-        ("  Хліб   ", "хліб"),
-
-        # 4. Stop-word removal (promotional words, currencies, measurement units)
-        ("Акція Банан", "банан"),
-        ("знижка Хліб білий", "хліб білий"),
-        ("суперціна! Ковбаса", "ковбаса"),
-        ("Новинка Йогурт", "йогурт"),
-        ("Чай чорний упаковка", "чай чорний"),
-        ("Ціна 50 грн", "ціна 50"),
-        ("Яйця 10 шт", "яйця 10"),
-        ("Сир 200 г", "сир 200"),
-        ("М'ясо 1 кг", "м ясо 1"),  # Apostrophe is removed and becomes a space
-        ("Сік 500 мл", "сік 500"),
-        ("Вода 1.5 л", "вода 1 5"),
-
-        # 5. Combinations of multiple stop-words and punctuation
-        ("Акція! Цукерки 500 г, суперціна 100 грн", "цукерки 500 100"),
-        ("Новинка: Печиво 10 шт (упаковка)", "печиво 10"),
-        ("Знижка - молоко 1 л 30 грн!", "молоко 1 30"),
-
-        # 6. Protection against partial matches (False Positives)
-        # The function should NOT remove letters inside valid words
-        ("Штора", "штора"),  # Contains 'шт', but is a different word
-        ("Гранат", "гранат"),  # Contains 'г'
-        ("Амлу", "амлу"),  # Contains 'мл'
-        ("КГБ", "кгб"),  # Contains 'кг', but is part of another word
-        ("Лілія", "лілія"),  # Starts with 'л'
-    ])
+    @pytest.mark.parametrize(
+        "input_text, expected",
+        [
+            # 1. Basic lowercasing
+            ("МОЛОКО", "молоко"),
+            ("Сир Твердий", "сир твердий"),
+            ("kefir", "kefir"),
+            # 2. Punctuation and special character removal
+            ("Шоколад Milka!", "шоколад milka"),
+            ("Молоко, Яготинське", "молоко яготинське"),
+            ("Печиво (з горіхами)", "печиво горіхами"),
+            ("Сир «Голландський»", "сир голландський"),
+            ("Ціна: 100$", "ціна 100"),
+            ("Кефір 2.5%", "кефір 2 5"),  # Dot and % are replaced by spaces
+            ("Кока-кола", "кока кола"),
+            # 3. Whitespace normalization (extra spaces, tabs, newlines)
+            ("Сир    Твердий", "сир твердий"),
+            ("Йогурт\tПерсиковий", "йогурт персиковий"),
+            ("Банан \n 1 \n кг", "банан 1"),
+            ("  Хліб   ", "хліб"),
+            # 4. Stop-word removal (promotional words, currencies, measurement units)
+            ("Акція Банан", "банан"),
+            ("знижка Хліб білий", "хліб білий"),
+            ("суперціна! Ковбаса", "ковбаса"),
+            ("Новинка Йогурт", "йогурт"),
+            ("Чай чорний упаковка", "чай чорний"),
+            ("Ціна 50 грн", "ціна 50"),
+            ("Яйця 10 шт", "яйця 10"),
+            ("Сир 200 г", "сир 200"),
+            ("М'ясо 1 кг", "м ясо 1"),  # Apostrophe is removed and becomes a space
+            ("Сік 500 мл", "сік 500"),
+            ("Вода 1.5 л", "вода 1 5"),
+            # 5. Combinations of multiple stop-words and punctuation
+            ("Акція! Цукерки 500 г, суперціна 100 грн", "цукерки 500 100"),
+            ("Новинка: Печиво 10 шт (упаковка)", "печиво 10"),
+            ("Знижка - молоко 1 л 30 грн!", "молоко 1 30"),
+            # 6. Protection against partial matches (False Positives)
+            # The function should NOT remove letters inside valid words
+            ("Штора", "штора"),  # Contains 'шт', but is a different word
+            ("Гранат", "гранат"),  # Contains 'г'
+            ("Амлу", "амлу"),  # Contains 'мл'
+            ("КГБ", "кгб"),  # Contains 'кг', but is part of another word
+            ("Лілія", "лілія"),  # Starts with 'л'
+        ],
+    )
     def test_clean_text_variations(self, input_text, expected):
         """
         Tests standard string transformations using parameterized inputs.
@@ -84,11 +83,14 @@ class TestNormalizer:
         assert clean_text(input_text) == expected
 
     # 7. Testing empty or None values
-    @pytest.mark.parametrize("invalid_input, expected", [
-        ("", ""),
-        (None, ""),
-        ("   ", ""),  # String with spaces only
-    ])
+    @pytest.mark.parametrize(
+        "invalid_input, expected",
+        [
+            ("", ""),
+            (None, ""),
+            ("   ", ""),  # String with spaces only
+        ],
+    )
     def test_clean_text_empty_and_none(self, invalid_input, expected):
         """
         Tests the normalizer's behavior with empty, null, or whitespace-only inputs.
@@ -110,7 +112,9 @@ class TestNormalizer:
         Verifies that when a string contains no meaningful product name tokens,
         the normalizer correctly strips everything except valid numbers (if any).
         """
-        assert clean_text("Акція! Знижка 100 грн за 1 кг (упаковка шт)") == "100 1"  # Only numbers remain
+        assert (
+            clean_text("Акція! Знижка 100 грн за 1 кг (упаковка шт)") == "100 1"
+        )  # Only numbers remain
         assert clean_text("акція знижка суперціна шт г кг") == ""
 
     def test_clean_text_numbers_only(self):
