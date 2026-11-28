@@ -1,7 +1,8 @@
-import requests
 import time
-import random
-from typing import Dict, Any, List
+from typing import Any
+
+import requests
+
 from config import FORA_HEADERS
 
 
@@ -16,7 +17,7 @@ class ForaApiClient:
     """
 
     @staticmethod
-    def fetch_detailed_product(slug: str, filial_id: int = 310) -> Dict[str, Any]:
+    def fetch_detailed_product(slug: str, filial_id: int = 310) -> dict[str, Any]:
         """
         Retrieves the comprehensive metadata for a single product.
 
@@ -37,14 +38,19 @@ class ForaApiClient:
         Raises:
             Exception: If the HTTP request fails, times out, or returns an error status code.
         """
-        url = 'https://api.catalog.ecom.fora.ua/api/2.0/exec/EcomCatalogGlobal'
+        url = "https://api.catalog.ecom.fora.ua/api/2.0/exec/EcomCatalogGlobal"
         headers = FORA_HEADERS.copy()
-        headers['referer'] = f'https://fora.ua/product/{slug}'
+        headers["referer"] = f"https://fora.ua/product/{slug}"
 
         payload = {
             "method": "GetDetailedCatalogItem",
-            "data": {"deliveryType": 2, "filialId": filial_id, "slug": slug, "merchantId": 2},
-            "headers": {}
+            "data": {
+                "deliveryType": 2,
+                "filialId": filial_id,
+                "slug": slug,
+                "merchantId": 2,
+            },
+            "headers": {},
         }
 
         try:
@@ -52,16 +58,16 @@ class ForaApiClient:
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
-            raise Exception(f"Відмова API Фори: {e}")
+            raise RuntimeError(f"Відмова API Фори: {e}") from e
 
     @staticmethod
     def debug_category(cat_slug: str, filial_id: int = 310):
         """Перевіряє перші 3 товари з категорії — їх slug та назву"""
-        url = 'https://api.catalog.ecom.fora.ua/api/2.0/exec/EcomCatalogGlobal'
+        url = "https://api.catalog.ecom.fora.ua/api/2.0/exec/EcomCatalogGlobal"
         headers = FORA_HEADERS.copy()
 
         # Витягуємо ID категорії (все, що після останнього дефіса)
-        cat_id = int(cat_slug.split('-')[-1])
+        cat_id = int(cat_slug.split("-")[-1])
 
         payload = {
             "method": "GetSimpleCatalogItems",
@@ -72,13 +78,13 @@ class ForaApiClient:
                 "categoryId": cat_id,  # 👈 ТЕПЕР ПЕРЕДАЄМО ID КАТЕГОРІЇ
                 "From": 1,
                 "To": 5,
-                "businessId": 1
-            }
+                "businessId": 1,
+            },
         }
 
         response = requests.post(url, headers=headers, json=payload, timeout=10)
         data = response.json()
-        items = data.get('items', [])
+        items = data.get("items", [])
 
         print(f"\n=== {cat_slug} (ID: {cat_id}) ===")
         for item in items:
@@ -87,8 +93,8 @@ class ForaApiClient:
             print()
 
     @staticmethod
-    def fetch_all_slugs(filial_id: int = 310, max_pages: int = 200) -> List[str]:
-        url = 'https://api.catalog.ecom.fora.ua/api/2.0/exec/EcomCatalogGlobal'
+    def fetch_all_slugs(filial_id: int = 310, max_pages: int = 200) -> list[str]:
+        url = "https://api.catalog.ecom.fora.ua/api/2.0/exec/EcomCatalogGlobal"
         headers = FORA_HEADERS.copy()
         all_slugs = set()
         step = 50
@@ -116,7 +122,7 @@ class ForaApiClient:
             "sneky-2730",
             "sygarety-stiky-zhuiky-2886",
             "kava-chai-2775",
-            "zamorozhena-produktsiia-2686"
+            "zamorozhena-produktsiia-2686",
         ]
 
         print(f"🔍 [ФОРА] Починаємо парсинг {len(categories)} вибраних категорій...")
@@ -126,7 +132,7 @@ class ForaApiClient:
 
             # Витягуємо числовий ID категорії зі слага
             try:
-                cat_id = int(cat_slug.split('-')[-1])
+                cat_id = int(cat_slug.split("-")[-1])
             except ValueError:
                 print(f"   ⚠️ Не вдалося витягти ID з {cat_slug}, пропускаємо...")
                 continue
@@ -144,18 +150,20 @@ class ForaApiClient:
                         "categoryId": cat_id,
                         "From": page * step + 1,
                         "To": (page + 1) * step,
-                        "businessId": 1
-                    }
+                        "businessId": 1,
+                    },
                 }
 
                 try:
                     start = time.time()
-                    response = requests.post(url, headers=headers, json=payload, timeout=10)
+                    response = requests.post(
+                        url, headers=headers, json=payload, timeout=10
+                    )
                     response.raise_for_status()
                     elapsed = time.time() - start
 
                     data = response.json()
-                    items = data.get('items', [])
+                    items = data.get("items", [])
 
                     if not items:
                         print(f"   📄 Стор. {page + 1}: порожньо — кінець категорії")
@@ -163,17 +171,20 @@ class ForaApiClient:
 
                     before = len(all_slugs)
                     for item in items:
-                        if item.get('slug'):
-                            all_slugs.add(item['slug'])
+                        if item.get("slug"):
+                            all_slugs.add(item["slug"])
                     truly_new = len(all_slugs) - before
 
                     print(
-                        f"   📄 Стор. {page + 1}: +{truly_new} нових / {len(items)} отримано | Всього: {len(all_slugs)} | ⏱ {elapsed:.1f}с")
+                        f"   📄 Стор. {page + 1}: +{truly_new} нових / {len(items)} отримано | Всього: {len(all_slugs)} | ⏱ {elapsed:.1f}с"
+                    )
 
                     if truly_new == 0:
                         empty_streak += 1
                         if empty_streak >= max_empty_pages:
-                            print(f"   ⏭ {max_empty_pages} сторінки поспіль без нових товарів — пропускаємо категорію")
+                            print(
+                                f"   ⏭ {max_empty_pages} сторінки поспіль без нових товарів — пропускаємо категорію"
+                            )
                             break
                     else:
                         empty_streak = 0
@@ -183,12 +194,14 @@ class ForaApiClient:
 
                     time.sleep(0.1)
 
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     print(f"\n   ⚠️ Помилка стор. {page + 1}: {e}")
                     break
 
             new_slugs = len(all_slugs) - slugs_before
-            print(f"   ✅ Готово. Нових у цій категорії: {new_slugs} | Всього унікальних: {len(all_slugs)}")
+            print(
+                f"   ✅ Готово. Нових у цій категорії: {new_slugs} | Всього унікальних: {len(all_slugs)}"
+            )
 
         print(f"\n✅ Парсинг завершено. Зібрано {len(all_slugs)} унікальних товарів.")
         return list(all_slugs)

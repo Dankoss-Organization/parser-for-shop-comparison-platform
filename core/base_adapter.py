@@ -1,5 +1,6 @@
 import re
-from typing import Dict, Any, Union
+from typing import Any
+
 from bs4 import BeautifulSoup
 
 
@@ -37,10 +38,12 @@ class BaseAdapter:
         """
         if not text:
             return ""
-        return BeautifulSoup(str(text), "html.parser").get_text(separator=" ", strip=True)
+        return BeautifulSoup(str(text), "html.parser").get_text(
+            separator=" ", strip=True
+        )
 
     @staticmethod
-    def parse_measurements(ratio_str: Any) -> Dict[str, Union[float, str]]:
+    def parse_measurements(ratio_str: Any) -> dict[str, float | str]:
         """
         Parses a raw measurement string into a standardized numerical value and unit.
 
@@ -74,7 +77,7 @@ class BaseAdapter:
             return {"value": 1.0, "unit": "pcs"}
 
         # Normalize string: lower case, strip whitespace, fix decimal comma
-        normalized_str = str(ratio_str).lower().strip().replace(',', '.')
+        normalized_str = str(ratio_str).lower().strip().replace(",", ".")
 
         # Regex explanation:
         # ([\d\.,]+) - Group 1: Matches numbers, dots, and commas
@@ -89,24 +92,26 @@ class BaseAdapter:
 
                 # Mapping dictionary to unify Ukrainian and English units
                 unit_map = {
-                    "г": "g", "g": "g",
-                    "кг": "kg", "kg": "kg",
-                    "л": "l", "l": "l",
-                    "мл": "ml", "ml": "ml",
-                    "шт": "pcs", "pcs": "pcs"
+                    "г": "g",
+                    "g": "g",
+                    "кг": "kg",
+                    "kg": "kg",
+                    "л": "l",
+                    "l": "l",
+                    "мл": "ml",
+                    "ml": "ml",
+                    "шт": "pcs",
+                    "pcs": "pcs",
                 }
 
-                return {
-                    "value": val,
-                    "unit": unit_map.get(unit, unit)
-                }
+                return {"value": val, "unit": unit_map.get(unit, unit)}
             except ValueError:
                 # Fallback if float conversion fails despite regex match
                 return {"value": 1.0, "unit": "pcs"}
 
         return {"value": 1.0, "unit": "pcs"}
 
-    def normalize(self, raw_data: Dict[str, Any], media_proxy: Any) -> Dict[str, Any]:
+    def normalize(self, raw_data: dict[str, Any], media_proxy: Any) -> dict[str, Any]:
         """
         An abstract method that must be implemented by store-specific subclasses.
 
@@ -126,4 +131,6 @@ class BaseAdapter:
             NotImplementedError: If the subclass does not provide its own
                 implementation of this method.
         """
-        raise NotImplementedError("This method must be implemented by specific store adapter classes.")
+        raise NotImplementedError(
+            "This method must be implemented by specific store adapter classes."
+        )

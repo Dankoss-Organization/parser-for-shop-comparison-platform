@@ -1,17 +1,18 @@
 from typing import Any
-from scrapers.silpo.scraper import SilpoScraper
-from scrapers.silpo.adapter import SilpoAdapter
-from scrapers.fora.scraper import ForaScraper
+
+from config import ZAKAZ_STORES
+from core.media_proxy import CloudinaryImageProxy
+from scrapers.atb.adapter import AtbAdapter
+from scrapers.atb.scraper import AtbScraper
 from scrapers.fora.adapter import ForaAdapter
-from scrapers.varus.scraper import VarusScraper
+from scrapers.fora.scraper import ForaScraper
+from scrapers.silpo.adapter import SilpoAdapter
+from scrapers.silpo.scraper import SilpoScraper
 from scrapers.varus.adapter import VarusAdapter
-from scrapers.zakaz.scraper import ZakazScraper
+from scrapers.varus.scraper import VarusScraper
 from scrapers.zakaz.adapter import ZakazAdapter
 from scrapers.zakaz.api_client import ZakazApiClient
-from core.media_proxy import CloudinaryImageProxy
-from scrapers.atb.scraper import AtbScraper
-from scrapers.atb.adapter import AtbAdapter
-from config import ZAKAZ_STORES
+from scrapers.zakaz.scraper import ZakazScraper
 
 
 class ParserFactory:
@@ -85,8 +86,12 @@ class ParserFactory:
             store_config = ZAKAZ_STORES[store_name]
 
             # Створюємо клієнт та адаптер, передаючи їм параметри з config.py
-            api_client = ZakazApiClient(store_id=store_config["id"], chain_name=store_name)
-            adapter = ZakazAdapter(chain_name=store_name, display_name=store_config["name"])
+            api_client = ZakazApiClient(
+                store_id=store_config["id"], chain_name=store_name
+            )
+            adapter = ZakazAdapter(
+                chain_name=store_name, display_name=store_config["name"]
+            )
 
             return ZakazScraper(api_client, adapter, media_proxy)
 

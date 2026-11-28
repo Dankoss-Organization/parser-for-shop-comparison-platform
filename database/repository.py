@@ -1,8 +1,14 @@
 import uuid
-from datetime import datetime, timezone  # ДОДАНО: для фіксації часу
+from datetime import UTC, datetime  # ДОДАНО: для фіксації часу
+
 from sqlalchemy.orm import Session
-from sqlalchemy import cast, Float
-from .models import Product, Offer, Category, PriceHistory  # ДОДАНО: імпорт PriceHistory
+
+from .models import (  # ДОДАНО: імпорт PriceHistory
+    Category,
+    Offer,
+    PriceHistory,
+    Product,
+)
 
 
 class Repository:
@@ -26,22 +32,28 @@ class Repository:
         self.db = db
         self.session = db
 
-    def _record_price_history(self, offer_id: str, new_price: float, regular_price: float):
+    def _record_price_history(
+        self, offer_id: str, new_price: float, regular_price: float
+    ):
         """
         Смарт-логіка історії цін: записуємо новий рядок ТІЛЬКИ якщо ціна змінилась.
         """
         # 1. Знаходимо поточний активний запис для цього магазину (де end_date ще порожній)
-        active_history = self.db.query(PriceHistory).filter(
-            PriceHistory.offer_id == offer_id,
-            PriceHistory.end_date == None
-        ).first()
+        active_history = (
+            self.db.query(PriceHistory)
+            .filter(PriceHistory.offer_id == offer_id, PriceHistory.end_date == None)
+            .first()
+        )
 
         # 2. Якщо ціни не змінилися — нічого не робимо (економимо місце в базі!)
-        if active_history and float(active_history.price) == float(new_price) and float(
-                active_history.regular_price) == float(regular_price):
+        if (
+            active_history
+            and float(active_history.price) == float(new_price)
+            and float(active_history.regular_price) == float(regular_price)
+        ):
             return
 
-        now_utc = datetime.now(timezone.utc)
+        now_utc = datetime.now(UTC)
 
         # 3. Якщо ціна змінилась (або якщо це найперша фіксація), закриваємо старий період ціни
         if active_history:
@@ -54,7 +66,7 @@ class Repository:
             price=new_price,
             regular_price=regular_price,
             start_date=now_utc,
-            end_date=None
+            end_date=None,
         )
         self.db.add(new_history)
 
@@ -64,8 +76,13 @@ class Repository:
         """
         return self.db.query(Offer).filter(Offer.store_sku == store_sku).first()
 
-    def update_offer_price(self, offer_id: str, new_price: float, regular_price: float = None,
-                           discount_condition: str = None):
+    def update_offer_price(
+        self,
+        offer_id: str,
+        new_price: float,
+        regular_price: float | None = None,
+        discount_condition: str | None = None,
+    ):
         """
         Updates the prices and conditions of an existing offer AND records it in PriceHistory.
         """
@@ -84,20 +101,24 @@ class Repository:
                     offer.discount_price = None  # Знижки немає
 
                 # Записуємо умову акції (якщо передана з парсера)
-                if hasattr(offer, 'discount_condition'):
+                if hasattr(offer, "discount_condition"):
                     offer.discount_condition = discount_condition
 
-                if hasattr(offer, 'updatedAt'):
-                    offer.updatedAt = datetime.now(timezone.utc)
+                if hasattr(offer, "updatedAt"):
+                    offer.updatedAt = datetime.now(UTC)
 
                 # Записуємо актуальні зміни в історію цін
-                self._record_price_history(offer.id, offer.current_price, offer.discount_price or offer.current_price)
+                self._record_price_history(
+                    offer.id,
+                    offer.current_price,
+                    offer.discount_price or offer.current_price,
+                )
 
                 self.db.commit()
             return offer
-        except Exception as e:
+        except Exception:
             self.db.rollback()
-            raise e
+            raise
 
     def find_product_by_barcode(self, barcode: str):
         return None
@@ -111,7 +132,7 @@ class Repository:
         valid_candidates = []
         for c in candidates:
             if c.measurements and isinstance(c.measurements, dict):
-                val = c.measurements.get('value')
+                val = c.measurements.get("value")
                 if val is not None:
                     try:
                         if float(val) == float(weight_value):
@@ -126,39 +147,49 @@ class Repository:
         """
         try:
             new_id = str(uuid.uuid4())
-            spec_attr = unified_item.get('specific_attributes', {})
+            spec_attr = unified_item.get("specific_attributes", {})
 
-            cat_id = self.get_or_create_category_tree(unified_item.get('category'))
+            cat_id = self.get_or_create_category_tree(unified_item.get("category"))
 
             product = Product(
                 id=new_id,
-                productId=unified_item.get('product_id'),
-                canonical_name=unified_item.get('canonical_name'),
-                brand=unified_item.get('brand'),
-                country=unified_item.get('country'),
+                productId=unified_item.get("product_id"),
+                canonical_name=unified_item.get("canonical_name"),
+                brand=unified_item.get("brand"),
+                country=unified_item.get("country"),
                 category_id=cat_id,
-                raw_main_image=unified_item.get('raw_main_image'),
-                main_image=unified_item.get('main_image'),
-                measurements=unified_item.get('measurements'),
-                pricing_logic=unified_item.get('pricing_logic'),
-                description=spec_attr.get('description'),
-                calories=str(spec_attr.get('calories')) if spec_attr.get('calories') is not None else None,
-                proteins_g=str(spec_attr.get('proteins_g')) if spec_attr.get('proteins_g') is not None else None,
-                fats_g=str(spec_attr.get('fats_g')) if spec_attr.get('fats_g') is not None else None,
-                carbohydrates_g=str(spec_attr.get('carbohydrates_g')) if spec_attr.get(
-                    'carbohydrates_g') is not None else None,
-                alcohol_percentage=str(spec_attr.get('alcohol_percentage')) if spec_attr.get(
-                    'alcohol_percentage') is not None else None,
-                is_tobacco=spec_attr.get('is_tobacco', False),
-                is_18_plus=spec_attr.get('is_18_plus', False),
-                is_national_cashback_eligible=spec_attr.get('is_national_cashback_eligible', False)
+                raw_main_image=unified_item.get("raw_main_image"),
+                main_image=unified_item.get("main_image"),
+                measurements=unified_item.get("measurements"),
+                pricing_logic=unified_item.get("pricing_logic"),
+                description=spec_attr.get("description"),
+                calories=str(spec_attr.get("calories"))
+                if spec_attr.get("calories") is not None
+                else None,
+                proteins_g=str(spec_attr.get("proteins_g"))
+                if spec_attr.get("proteins_g") is not None
+                else None,
+                fats_g=str(spec_attr.get("fats_g"))
+                if spec_attr.get("fats_g") is not None
+                else None,
+                carbohydrates_g=str(spec_attr.get("carbohydrates_g"))
+                if spec_attr.get("carbohydrates_g") is not None
+                else None,
+                alcohol_percentage=str(spec_attr.get("alcohol_percentage"))
+                if spec_attr.get("alcohol_percentage") is not None
+                else None,
+                is_tobacco=spec_attr.get("is_tobacco", False),
+                is_18_plus=spec_attr.get("is_18_plus", False),
+                is_national_cashback_eligible=spec_attr.get(
+                    "is_national_cashback_eligible", False
+                ),
             )
             self.db.add(product)
             self.db.commit()
             return new_id
-        except Exception as e:
+        except Exception:
             self.db.rollback()
-            raise e
+            raise
 
     def get_or_create_category_tree(self, category_string: str) -> int | None:
         """
@@ -167,16 +198,17 @@ class Repository:
         if not category_string:
             return None
 
-        categories = [cat.strip() for cat in category_string.split('>')]
+        categories = [cat.strip() for cat in category_string.split(">")]
 
         parent_id = None
         last_cat_id = None
 
         for cat_name in categories:
-            existing_category = self.db.query(Category).filter_by(
-                name=cat_name,
-                parent_id=parent_id
-            ).first()
+            existing_category = (
+                self.db.query(Category)
+                .filter_by(name=cat_name, parent_id=parent_id)
+                .first()
+            )
 
             if existing_category:
                 parent_id = existing_category.id
@@ -197,15 +229,15 @@ class Repository:
         """
         try:
             # 1. Дістаємо сирі ціни з уніфікованого словника парсера
-            parsed_current = offer_data['pricing']['current_price']
-            parsed_regular = offer_data['pricing']['regular_price']
+            parsed_current = offer_data["pricing"]["current_price"]
+            parsed_regular = offer_data["pricing"].get("regular_price", parsed_current)
 
             # 2. Автоматично витягуємо умову акції з гуртових знижок (bulk_discounts), якщо вони є
             discount_condition = None
-            bulk_discounts = offer_data['pricing'].get('bulk_discounts', [])
+            bulk_discounts = offer_data["pricing"].get("bulk_discounts", [])
             if bulk_discounts and isinstance(bulk_discounts, list):
                 # Беремо опис першої гуртової умови (наприклад: "Ціна 44.9 грн при купівлі від 2 шт")
-                discount_condition = bulk_discounts[0].get('description')
+                discount_condition = bulk_discounts[0].get("description")
 
             # 3. Розподіляємо ціни під твою логіку:
             # Якщо регулярна ціна більша за поточну, regular — це база, а current — акція
@@ -216,10 +248,14 @@ class Repository:
                 base_price = parsed_current
                 promo_price = None
 
-            existing_offer = self.db.query(Offer).filter(
-                Offer.product_id == product_id,
-                Offer.store_id == offer_data.get('store_id')
-            ).first()
+            existing_offer = (
+                self.db.query(Offer)
+                .filter(
+                    Offer.product_id == product_id,
+                    Offer.store_id == offer_data.get("store_id"),
+                )
+                .first()
+            )
 
             if existing_offer:
                 # 4. Оновлюємо існуючий оффер
@@ -227,11 +263,11 @@ class Repository:
                 existing_offer.discount_price = promo_price
                 existing_offer.store_sku = store_sku
 
-                if hasattr(existing_offer, 'discount_condition'):
+                if hasattr(existing_offer, "discount_condition"):
                     existing_offer.discount_condition = discount_condition
 
-                if hasattr(existing_offer, 'updatedAt'):
-                    existing_offer.updatedAt = datetime.now(timezone.utc)
+                if hasattr(existing_offer, "updatedAt"):
+                    existing_offer.updatedAt = datetime.now(UTC)
 
                 offer_id = existing_offer.id
                 print(f"   🔄 Оновлено пропозицію та умови акції (ID: {offer_id})")
@@ -241,16 +277,16 @@ class Repository:
                     id=offer_id,
                     product_id=product_id,
                     store_sku=store_sku,
-                    store_id=offer_data.get('store_id'),
+                    store_id=offer_data.get("store_id"),
                     current_price=base_price,
-                    discount_price=promo_price
+                    discount_price=promo_price,
                 )
 
-                if hasattr(offer, 'discount_condition'):
+                if hasattr(offer, "discount_condition"):
                     offer.discount_condition = discount_condition
 
-                if hasattr(offer, 'updatedAt'):
-                    offer.updatedAt = datetime.now(timezone.utc)
+                if hasattr(offer, "updatedAt"):
+                    offer.updatedAt = datetime.now(UTC)
 
                 self.db.add(offer)
 
@@ -260,9 +296,10 @@ class Repository:
             self.db.commit()
             return offer_id
 
-        except Exception as e:
+        except Exception:
             self.db.rollback()
-            raise e
+            raise
+
     # ────────────────────────────────────────────────────────────────── #
     #  BATCH OPERATIONS (для паралельної обробки у DB Consumer)           #
     # ────────────────────────────────────────────────────────────────── #
@@ -299,6 +336,6 @@ class Repository:
         offer = self.db.query(Offer).filter(Offer.store_sku == store_sku).first()
         if offer:
             offer.current_price = new_price
-            if hasattr(offer, 'updatedAt'):
-                offer.updatedAt = datetime.now(timezone.utc)
+            if hasattr(offer, "updatedAt"):
+                offer.updatedAt = datetime.now(UTC)
             self._record_price_history(offer.id, new_price, new_price)

@@ -7,21 +7,23 @@ Platform, handling connection pooling and session lifecycle management.
 """
 
 import os
-from typing import Optional
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from collections.abc import Generator
+
 from dotenv import load_dotenv
-from typing import Generator
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 # Load environment variables from a .env file
 load_dotenv()
 
 # Retrieve the database connection string from environment variables.
 # Expected format: postgresql+psycopg2://user:password@host:port/dbname
-DB_URL: Optional[str] = os.getenv("DATABASE_URL")
+DB_URL: str | None = os.getenv("DATABASE_URL")
 
 if not DB_URL:
-    raise ValueError("❌ DATABASE_URL not found in .env file! Please ensure the environment is configured correctly.")
+    raise ValueError(
+        "❌ DATABASE_URL not found in .env file! Please ensure the environment is configured correctly."
+    )
 
 # --- SQLAlchemy Configuration ---
 
@@ -35,6 +37,7 @@ engine = create_engine(DB_URL, pool_pre_ping=True)
 # autocommit=False: Transactions must be explicitly committed.
 # autoflush=False: Prevents automatic flushing of changes before every query.
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
 
 def get_db() -> Generator[Session, None, None]:
     """

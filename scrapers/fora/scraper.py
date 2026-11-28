@@ -1,7 +1,9 @@
-import os
 import json
-from typing import List, Dict, Any, Optional
+import os
+from typing import Any
+
 from core.base_scraper import BaseScraper
+
 from .api_client import ForaApiClient
 
 
@@ -14,15 +16,18 @@ class ForaScraper(BaseScraper):
     for Fora-specific data extraction, utilizing the `ForaApiClient` to communicate
     with the store's backend APIs.
     """
+
     CACHE_FILE = "cache/fora_slugs.json"
 
-    def discover_slugs(self) -> List[str]:
+    def discover_slugs(self) -> list[str]:
         """
         Discovers product slugs. Uses local file cache to prevent
         re-fetching the entire catalog on every run.
         """
         if os.path.exists(self.CACHE_FILE):
-            print(f"📦 [ФОРА] Знайдено локальний кеш! Завантажуємо слаги з {self.CACHE_FILE}...")
+            print(
+                f"📦 [ФОРА] Знайдено локальний кеш! Завантажуємо слаги з {self.CACHE_FILE}..."
+            )
             with open(self.CACHE_FILE, "r", encoding="utf-8") as f:
                 slugs = json.load(f)
                 print(f"   ✅ Завантажено {len(slugs)} товарів з кешу.")
@@ -38,18 +43,7 @@ class ForaScraper(BaseScraper):
         print(f"💾 [ФОРА] Успішно збережено {len(slugs)} товарів у {self.CACHE_FILE}")
         return slugs
 
-    def fetch_data(self, slug: str) -> Optional[Dict[str, Any]]:
-        """
-        Fetches the complete raw metadata for a specific Fora product.
-        """
-        raw_json = ForaApiClient.fetch_detailed_product(slug)
-
-        if raw_json and not raw_json.get('EComError', {}).get('ErrorCode'):
-            return raw_json
-
-        return None
-
-    def fetch_data(self, slug: str) -> Optional[Dict[str, Any]]:
+    def fetch_data(self, slug: str) -> dict[str, Any] | None:
         """
         Fetches the raw, detailed JSON data for a specific Fora product.
 
@@ -71,7 +65,7 @@ class ForaScraper(BaseScraper):
         raw_json = ForaApiClient.fetch_detailed_product(slug)
 
         # Validate that the response is not empty and does not contain internal API errors
-        if raw_json and not raw_json.get('EComError', {}).get('ErrorCode'):
+        if raw_json and not raw_json.get("EComError", {}).get("ErrorCode"):
             return raw_json
 
         return None

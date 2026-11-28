@@ -1,7 +1,9 @@
-import time
 import random
+import time
+from typing import Any
+
 import requests
-from typing import List, Dict, Any
+
 from config import SILPO_HEADERS
 
 
@@ -16,7 +18,9 @@ class SilpoApiClient:
     """
 
     @staticmethod
-    def fetch_all_slugs(branch_id: str = "1edee42f-ece6-6e12-8d91-d3a7e392bfd1", max_pages: int = 2) -> List[str]:
+    def fetch_all_slugs(
+        branch_id: str = "1edee42f-ece6-6e12-8d91-d3a7e392bfd1", max_pages: int = 2
+    ) -> list[str]:
         """
         Discovers and retrieves a list of product slugs from the Silpo catalog.
 
@@ -47,7 +51,7 @@ class SilpoApiClient:
             List[str]: A unique list of discovered product slugs ready for
             individual extraction.
         """
-        url = f'https://sf-ecom-api.silpo.ua/v1/uk/branches/{branch_id}/products'
+        url = f"https://sf-ecom-api.silpo.ua/v1/uk/branches/{branch_id}/products"
         headers = SILPO_HEADERS.copy()
 
         all_slugs = []
@@ -70,10 +74,12 @@ class SilpoApiClient:
             "napoi-52",
             "zamorozhena-produktsiia-264",
             "alkogol-22",
-            "sygarety-stiky-zhuiky-4384"
+            "sygarety-stiky-zhuiky-4384",
         ]
 
-        print("🔍 [СІЛЬПО] Починаємо збір загального списку товарів (Discovery Phase)...")
+        print(
+            "🔍 [СІЛЬПО] Починаємо збір загального списку товарів (Discovery Phase)..."
+        )
 
         for category in categories:
             print(f"   📂 Скануємо категорію: {category}...")
@@ -84,24 +90,30 @@ class SilpoApiClient:
                     "deliveryType": "DeliveryHome",
                     "category": category,
                     "includeChildCategories": "true",
-                    "inStock": "true"
+                    "inStock": "true",
                 }
 
                 try:
-                    response = requests.get(url, headers=headers, params=params, timeout=10)
+                    response = requests.get(
+                        url, headers=headers, params=params, timeout=10
+                    )
                     response.raise_for_status()
                     data = response.json()
 
-                    items = data.get('items', [])
+                    items = data.get("items", [])
                     if not items:
-                        print(f"      ℹ️ Товари закінчилися (категорія {category}, сторінка {page}).")
+                        print(
+                            f"      ℹ️ Товари закінчилися (категорія {category}, сторінка {page})."
+                        )
                         break
 
                     for item in items:
-                        if 'slug' in item:
-                            all_slugs.append(item['slug'])
+                        if "slug" in item:
+                            all_slugs.append(item["slug"])
 
-                    print(f"      📥 Зібрано {len(items)} товарів зі сторінки {page}...")
+                    print(
+                        f"      📥 Зібрано {len(items)} товарів зі сторінки {page}..."
+                    )
 
                     time.sleep(random.uniform(0.5, 1.5))
 
@@ -118,7 +130,9 @@ class SilpoApiClient:
         return unique_slugs
 
     @staticmethod
-    def fetch_detailed_product(slug: str, branch_id: str = "1edee42f-ece6-6e12-8d91-d3a7e392bfd1") -> Dict[str, Any]:
+    def fetch_detailed_product(
+        slug: str, branch_id: str = "1edee42f-ece6-6e12-8d91-d3a7e392bfd1"
+    ) -> dict[str, Any]:
         """
         Retrieves comprehensive metadata for a single product by its slug.
 
@@ -139,13 +153,13 @@ class SilpoApiClient:
         Raises:
             Exception: If the API request fails or returns an error status.
         """
-        url = f'https://sf-ecom-api.silpo.ua/v1/uk/branches/{branch_id}/products/{slug}'
+        url = f"https://sf-ecom-api.silpo.ua/v1/uk/branches/{branch_id}/products/{slug}"
         headers = SILPO_HEADERS.copy()
-        headers['referer'] = f'https://silpo.ua/product/{slug}'
+        headers["referer"] = f"https://silpo.ua/product/{slug}"
 
         try:
             response = requests.get(url, headers=headers, timeout=10)
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
-            raise Exception(f"Відмова API Сільпо: {e}")
+            raise RuntimeError(f"Відмова API Сільпо: {e}") from e

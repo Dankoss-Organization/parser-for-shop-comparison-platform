@@ -19,13 +19,14 @@ Design Patterns:
     - Template Method (inherited from BaseScraper: discover_slugs / process_product)
 """
 
-import threading
-import queue
-import time
 import logging
-from concurrent.futures import ThreadPoolExecutor, as_completed, FIRST_COMPLETED
+import queue
+import threading
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Any
+from typing import Any
 
 from core.factory import ParserFactory
 from core.resolution.router import EntityRouter
@@ -52,6 +53,7 @@ class ScrapeStats:
         start_time (float): Unix timestamp when scraping started.
         end_time (float): Unix timestamp when scraping finished (0 = still running).
     """
+
     store: str
     total: int = 0
     processed: int = 0
@@ -59,7 +61,9 @@ class ScrapeStats:
     skipped: int = 0
     start_time: float = field(default_factory=time.time)
     end_time: float = 0.0
-    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+    _lock: threading.Lock = field(
+        default_factory=threading.Lock, repr=False, compare=False
+    )
 
     def increment(self, field_name: str) -> None:
         """Atomically increments one counter (thread-safe)."""
@@ -94,6 +98,7 @@ class ProgressEvent:
         message (str): Human-readable log line.
         level (str): "info" | "success" | "warning" | "error"
     """
+
     store: str
     slug: str
     stats: ScrapeStats
@@ -124,10 +129,10 @@ class ParallelScrapingEngine:
 
     def __init__(
         self,
-        stores: List[str],
+        stores: list[str],
         workers_per_store: int = 4,
-        progress_queue: Optional[queue.Queue] = None,
-        progress_callback: Optional[Callable[[ProgressEvent], None]] = None,
+        progress_queue: queue.Queue | None = None,
+        progress_callback: Callable[[ProgressEvent], None] | None = None,
     ) -> None:
         self.stores = stores
         self.workers_per_store = workers_per_store
@@ -137,14 +142,14 @@ class ParallelScrapingEngine:
         # Unlimited DB queue — producers never block waiting for DB consumer.
         self._db_queue: queue.Queue = queue.Queue(maxsize=0)
 
-        self.stats: Dict[str, ScrapeStats] = {}
+        self.stats: dict[str, ScrapeStats] = {}
         self._stop_event = threading.Event()
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
 
-    def run(self) -> Dict[str, ScrapeStats]:
+    def run(self) -> dict[str, ScrapeStats]:
         """
         Starts the full parallel run and blocks until all stores and DB writes finish.
 
@@ -205,22 +210,34 @@ class ParallelScrapingEngine:
         stats = ScrapeStats(store=store)
         self.stats[store] = stats
 
-        self._notify(store, "", stats, f"[{store.upper()}] ⏳ Збираємо список товарів...", "info")
+        self._notify(
+            store, "", stats, f"[{store.upper()}] ⏳ Збираємо список товарів...", "info"
+        )
 
         try:
             scraper = ParserFactory.create_scraper(store)
             slugs = scraper.discover_slugs()
         except NotImplementedError as exc:
-            self._notify(store, "", stats, f"[{store.upper()}] ⏭ Пропущено: {exc}", "warning")
+            self._notify(
+                store, "", stats, f"[{store.upper()}] ⏭ Пропущено: {exc}", "warning"
+            )
             return
         except Exception as exc:
             logger.exception("Discovery failed for %s", store)
-            self._notify(store, "", stats, f"[{store.upper()}] ❌ Помилка discovery: {exc}", "error")
+            self._notify(
+                store,
+                "",
+                stats,
+                f"[{store.upper()}] ❌ Помилка discovery: {exc}",
+                "error",
+            )
             return
 
         stats.total = len(slugs)
         self._notify(
-            store, "", stats,
+            store,
+            "",
+            stats,
             f"[{store.upper()}] ✅ Знайдено {len(slugs)} товарів. Запускаємо {self.workers_per_store} потоки...",
             "success",
         )
@@ -241,13 +258,17 @@ class ParallelScrapingEngine:
                 try:
                     msg, level = future.result()
                     self._notify(store, slug, stats, msg, level)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     stats.increment("failed")
-                    self._notify(store, slug, stats, f"[{store}] ❌ {slug}: {exc}", "error")
+                    self._notify(
+                        store, slug, stats, f"[{store}] ❌ {slug}: {exc}", "error"
+                    )
 
         stats.finish()
         self._notify(
-            store, "", stats,
+            store,
+            "",
+            stats,
             (
                 f"[{store.upper()}] 🚀 Завершено! "
                 f"✅{stats.processed}  ⚠{stats.skipped}  ❌{stats.failed}  "
@@ -274,7 +295,7 @@ class ParallelScrapingEngine:
 
         try:
             product = scraper.process_product(slug)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             stats.increment("failed")
             return f"[{store}] ❌ {slug}: {exc}", "error"
 
@@ -315,18 +336,33 @@ class ParallelScrapingEngine:
         BATCH_SIZE = 50  # Read up to 50 items at a time
         BATCH_TIMEOUT_SEC = 0.5  # Wait up to 500ms to accumulate a batch
 
-        self._notify("system", "", ScrapeStats(store="system"),
-                     "🗄 DB Consumer: ініціалізація (завантаження ML-моделей)...", "info")
+        self._notify(
+            "system",
+            "",
+            ScrapeStats(store="system"),
+            "🗄 DB Consumer: ініціалізація (завантаження ML-моделей)...",
+            "info",
+        )
         try:
             router = EntityRouter()
-        except Exception as exc:
-            self._notify("system", "", ScrapeStats(store="system"),
-                         f"❌ DB Consumer: помилка ініціалізації: {exc}", "error")
+        except Exception as exc:  # noqa: BLE001
+            self._notify(
+                "system",
+                "",
+                ScrapeStats(store="system"),
+                f"❌ DB Consumer: помилка ініціалізації: {exc}",
+                "error",
+            )
             self._drain_queue()
             return
 
-        self._notify("system", "", ScrapeStats(store="system"),
-                     "🗄 DB Consumer: готовий до запису (batch mode).", "success")
+        self._notify(
+            "system",
+            "",
+            ScrapeStats(store="system"),
+            "🗄 DB Consumer: готовий до запису (batch mode).",
+            "success",
+        )
 
         try:
             while True:
@@ -355,13 +391,13 @@ class ParallelScrapingEngine:
                 if batch:
                     self._process_batch(batch, router)
 
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error("DBConsumer crashed: %s", exc)
         finally:
             try:
                 router.close()
             except Exception:
-                pass
+                logger.debug("Error closing router", exc_info=True)
             logger.info("DBConsumer shut down.")
 
     def _process_batch(self, batch: list, router) -> None:
@@ -410,7 +446,7 @@ class ParallelScrapingEngine:
                 price = product["offers"][0]["pricing"]["current_price"]
                 try:
                     router.repo.update_offer_price_by_sku(store_sku, price)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.error(f"Fast track failed [{store}]: {exc}")
 
             # ── Slow Track: BATCH ML encoding ──────────────────────────────
@@ -429,7 +465,6 @@ class ParallelScrapingEngine:
 
             if slow_track_items:
                 ml = router.slow_track.ml_matcher
-                normalizer = router.slow_track  # has .repo and uses clean_text
 
                 # Step 1: gather candidates from DB for each slow-track item
                 item_data = []  # list of (store, product, candidates)
@@ -441,7 +476,11 @@ class ParallelScrapingEngine:
                     if barcode:
                         match = router.repo.find_product_by_barcode(barcode)
                         if match:
-                            router.repo.create_offer(match.id, product["offers"][0], product["offers"][0]["sku"])
+                            router.repo.create_offer(
+                                match.id,
+                                product["offers"][0],
+                                product["offers"][0]["sku"],
+                            )
                             continue
 
                     brand = product.get("brand")
@@ -453,9 +492,14 @@ class ParallelScrapingEngine:
                         continue
 
                     from core.resolution.normalizer import clean_text
-                    candidates = router.repo.find_products_by_brand_and_weight(brand, weight_val)
+
+                    candidates = router.repo.find_products_by_brand_and_weight(
+                        brand, weight_val
+                    )
                     new_name_clean = clean_text(product["canonical_name"])
-                    cand_names_clean = [clean_text(c.canonical_name) for c in candidates]
+                    cand_names_clean = [
+                        clean_text(c.canonical_name) for c in candidates
+                    ]
 
                     item_data.append((store, product, candidates, cand_names_clean))
 
@@ -479,18 +523,24 @@ class ParallelScrapingEngine:
                             # Slice out this item's embeddings from the flat array
                             new_emb = all_embeddings[emb_cursor]
                             n_cands = len(cand_names_clean)
-                            cand_embs = all_embeddings[emb_cursor + 1: emb_cursor + 1 + n_cands]
+                            cand_embs = all_embeddings[
+                                emb_cursor + 1 : emb_cursor + 1 + n_cands
+                            ]
                             emb_cursor += 1 + n_cands
 
                             # Cosine similarity via dot product (embeddings pre-normalised)
                             import numpy as np
+
                             scores = np.dot(cand_embs, new_emb)
                             best_idx = int(np.argmax(scores))
                             best_score = float(scores[best_idx])
 
                             from core.resolution.normalizer import clean_text
+
                             new_name_clean = clean_text(product["canonical_name"])
-                            print(f"   🤖 ML Аналіз: '{new_name_clean}' -> Збіг {best_score * 100:.1f}%")
+                            print(
+                                f"   🤖 ML Аналіз: '{new_name_clean}' -> Збіг {best_score * 100:.1f}%"
+                            )
 
                             if best_score >= 0.96:
                                 global_product_id = candidates[best_idx].id
@@ -498,34 +548,42 @@ class ParallelScrapingEngine:
                             emb_cursor += 1  # new_name was encoded but no candidates
 
                         if global_product_id:
-                            print(f"   🔗 Прив'язуємо до існуючого товару: {global_product_id}")
+                            print(
+                                f"   🔗 Прив'язуємо до існуючого товару: {global_product_id}"
+                            )
                         else:
                             print("   ✨ Створюємо новий глобальний товар у базі.")
                             global_product_id = router.repo.create_product(product)
 
-                        router.repo.create_offer(global_product_id, product["offers"][0], product["offers"][0]["sku"])
+                        router.repo.create_offer(
+                            global_product_id,
+                            product["offers"][0],
+                            product["offers"][0]["sku"],
+                        )
 
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         logger.error(f"Slow track failed [{store}]: {exc}")
                         try:
                             router.repo.session.rollback()
                         except Exception:
-                            pass
+                            logger.debug("Rollback failed", exc_info=True)
 
             # Single COMMIT for entire batch
             try:
                 router.repo.session.commit()
             except Exception:
-                pass
+                logger.debug("Commit failed", exc_info=True)
 
-            logger.info(f"✅ Batch done ({len(fast_track_items)} fast + {len(slow_track_items)} slow)")
+            logger.info(
+                f"✅ Batch done ({len(fast_track_items)} fast + {len(slow_track_items)} slow)"
+            )
 
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(f"Batch processing failed: {exc}")
             try:
                 router.repo.session.rollback()
             except Exception:
-                pass
+                logger.debug("Rollback failed", exc_info=True)
 
         finally:
             for _ in batch:
@@ -545,14 +603,17 @@ class ParallelScrapingEngine:
     # Notification helper
     # ------------------------------------------------------------------
 
-    def _notify(self, store: str, slug: str, stats: ScrapeStats, message: str, level: str) -> None:
+    def _notify(
+        self, store: str, slug: str, stats: ScrapeStats, message: str, level: str
+    ) -> None:
         """
         Delivers a ProgressEvent to the GUI queue or CLI callback.
 
         NEVER calls Tkinter directly. Workers use this method only.
         """
-        event = ProgressEvent(store=store, slug=slug, stats=stats,
-                              message=message, level=level)
+        event = ProgressEvent(
+            store=store, slug=slug, stats=stats, message=message, level=level
+        )
         if self._progress_queue is not None:
             try:
                 self._progress_queue.put_nowait(event)
@@ -562,4 +623,4 @@ class ParallelScrapingEngine:
             try:
                 self._progress_callback(event)
             except Exception:
-                pass
+                logger.debug("Progress callback failed", exc_info=True)

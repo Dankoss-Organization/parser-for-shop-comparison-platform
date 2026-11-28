@@ -1,7 +1,8 @@
-from typing import List, Tuple, Optional, Any
+from typing import Any, Self
+
 import numpy as np
-from sentence_transformers import SentenceTransformer, util
 import torch
+from sentence_transformers import SentenceTransformer, util
 
 
 class MLMatcher:
@@ -20,13 +21,13 @@ class MLMatcher:
     """
 
     _instance = None
-    _model: Optional[SentenceTransformer] = None
+    _model: SentenceTransformer | None = None
 
-    def __new__(cls) -> "MLMatcher":
+    def __new__(cls) -> Self:
         if cls._instance is None:
-            cls._instance = super(MLMatcher, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
             print("🧠 Завантаження NLP-моделі (це відбудеться лише один раз)...")
-            cls._model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+            cls._model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
         return cls._instance
 
     # ------------------------------------------------------------------
@@ -36,9 +37,9 @@ class MLMatcher:
     def get_best_match(
         self,
         new_item_name: str,
-        candidate_names: List[str],
-        candidates: List[Any],
-    ) -> Tuple[Optional[str], float]:
+        candidate_names: list[str],
+        candidates: list[Any],
+    ) -> tuple[str | None, float]:
         """
         Finds the best-matching candidate for a single product name.
 
@@ -67,7 +68,7 @@ class MLMatcher:
     # Batch API (new — call this from _process_batch for speed)
     # ------------------------------------------------------------------
 
-    def encode_batch(self, texts: List[str]) -> np.ndarray:
+    def encode_batch(self, texts: list[str]) -> np.ndarray:
         """
         Encodes a list of texts into embedding vectors in a single forward pass.
 
@@ -85,7 +86,7 @@ class MLMatcher:
             return np.array([])
         return self._model.encode(
             texts,
-            batch_size=64,          # Process up to 64 texts per GPU/CPU batch
+            batch_size=64,  # Process up to 64 texts per GPU/CPU batch
             show_progress_bar=False,
             convert_to_numpy=True,
             normalize_embeddings=True,  # Pre-normalise → cosine sim = dot product
